@@ -86,3 +86,18 @@ GAMBIARRA_KEYS=<nav>
 ```
 
 Isso dá, de UMA corrida que sobrevive ao gameplay: a imagem dos personagens (B), o que ocupa a VRAM (A), a ocupação da GPU (C), e o motivo de qualquer crash (D). Depois, se preciso, uma corrida de **controle** com `GAMBIARRA_MESH_TEST=skip` (sem personagens) para comparar memória/imagem, e uma de **timing** com `GAMBIARRA_GPU_TIMING=1` (que perturba, por isso separada).
+
+---
+
+## RESULTADOS do run-ouro (28/11, `JOIN_LISTS=1` + contabilidade)
+
+**1. O crash foi resolvido.** Com `GAMBIARRA_JOIN_LISTS=1`, o jogo **não crasha mais** na cena pesada — rodou os 800s inteiros, renderizando o mundo (pico **19.358 draws/quadro**). O `Close()` deixou de estourar porque as listas nativas ficaram pequenas. (Hipótese A3 confirmada e resolvida.)
+
+**2. O "preto" é a tela de LOADING, não bug de shader/lux.** A captura do gameplay (frame 1969, 17.035 draws) mostra **fundo preto com a dica "você pode carregar duas armas curtas e duas armas longas..."** — o jogo **renderiza o mundo (17k draws) mas continua na tela de loading**. (Hipóteses B12–B18 descartadas como causa do preto: a geometria renderiza; o que falta é o loading **terminar**.)
+
+**3. Por que o loading não termina = VRAM (o gargalo real).** A contabilidade:
+- `card accounting: room false, the card **3004 MB in use of a budget of 1615 MB**` — estoura ~1400 MB; o Windows **pagina**, e por isso roda a **0,1 fps**. A esse ritmo o loading do mundo é glacial — na prática não termina.
+- **Onde a VRAM está:** `**2604 MB de "windows"** (memória do título espelhada) sobre 2424 MB de memória do título` + `**1409 MB são read-only input (a GPU nunca escreve — poderiam viver no cartão, sem cópia de volta)**`. Mais 410 MB de cópias de textura do host.
+- Ou seja: **o maior consumidor é a memória espelhada do título (2604 MB), e 1409 MB dela é duplicação read-only otimizável.** (Hipóteses A1/A6 confirmadas; A2/A9 secundárias.)
+
+**CONCLUSÃO:** a cadeia shader/pipeline está resolvida, o crash está resolvido (`JOIN_LISTS=1`), e **o único muro é a memória**: o mundo precisa de ~3 GB e a RX 550 reserva ~1,6 GB. O caminho é **reduzir as "windows" espelhadas** — especialmente os **1409 MB read-only que podem viver no cartão sem cópia** (o trabalho de memória/memclass já iniciado nos estudos: `GAMBIARRA_CARD_WINDOWS_MB`, `WINDOWS_BAR_MB`, `WINDOWS_OWN`, `SECTION_WINDOW`). Esse é o próximo alvo.
