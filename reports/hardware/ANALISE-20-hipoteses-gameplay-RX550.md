@@ -124,4 +124,17 @@ O `WINDOWS_BAR_MB` (heap `GPU_UPLOAD`) precisa de ReBAR e se auto-desliga na RX 
 2. **Causa dos render targets grandes = o título renderiza em 4K interno** (alvos RGBA16F de ~66 MB cada; G-buffer+shadow maps+intermediários 4K ≈ 1–2 GB). O display baixo (360p) não muda isso — é a resolução **interna** que conta.
 3. **`GAMBIARRA_RENDER_SIZE=1280x720`** (força o render interno a 720p; aplicado: log `title renders at this size inside w=1280 h=720`): VRAM local cedo **1064 MB — ABAIXO do budget de 1723**. 720p tem ~9× menos pixels que 4K → os render targets encolhem de ~2000 MB para ~220 MB. **Este é o lever certo para a VRAM local.** Verificação no gameplay (17k draws) em curso.
 
-**Resumo do caminho de memória:** `GAMBIARRA_RENDER_SIZE=1280x720` (ou menor) para os render targets + `CARD_BUFFERS=0` para os buffers + `TEXTURE_BUDGET_MB` moderado para as texturas = VRAM local sob o budget → sem paginar → loading termina → gameplay visível. Tudo sem ReBAR, só flags.
+**Resumo do caminho de memória:** `GAMBIARRA_RENDER_SIZE=1280x720` (o menor modo VÁLIDO na tabela do título — 960×540 é rejeitado) + `CARD_BUFFERS=0` + `TEXTURE_BUDGET_MB` baixo. Tudo sem ReBAR, só flags.
+
+### VEREDITO FINAL (28/11) — muro de capacidade confirmado por medição
+
+| Config | VRAM local em uso | fps | cabe? |
+|---|---|---|---|
+| Padrão (4K) | 3004 MB | crashava | não (crash) |
+| `CARD_BUFFERS=0` + texturas 250 | 2702 MB | 0,1 | não |
+| **+ `RENDER_SIZE=720p`** | **1848 MB** | 0,3 | quase |
+| **+ texturas 120** | **1925 MB (estável, piso)** | **0,3–0,8** | **não (budget 1682, ~240 MB acima)** |
+
+Detalhamento do piso de 1925 MB: texturas **220 MB** + render targets 720p **~220 MB** + **~1485 MB "outros"** (buffers DEFAULT do jogo + windows que o driver migra para a VRAM por serem lidas a cada quadro) — e esse "outros" **não é cortável por flag**.
+
+**Conclusão:** depois de cortar render (4K→720p, −~2 GB), buffers (`CARD_BUFFERS=0`) e texturas, o **piso da cena é ~1925 MB**, e a RX 550 reserva **~1682 MB** — faltam **~240 MB**. O jogo **não crasha** (`JOIN_LISTS=1`), **renderiza o mundo** (17k draws) e o fps subiu de 0,1 para 0,8, mas o overcommit de 240 MB pagina e o **loading não termina** (o mundo transmite no fundo mas nunca entrega o gameplay). É um **limite de CAPACIDADE da placa** (2 GB + sem ReBAR), exatamente a conclusão dos estudos de memória: a cadeia de software (barycentrics → crash → VRAM) está toda resolvida/maximizada; faltam ~240 MB de VRAM que esta placa não tem. Para jogar de fato: placa com ≥3–4 GB ou com Resizable BAR (que destravaria pôr as windows read-only em VRAM mapeada sem duplicar).
