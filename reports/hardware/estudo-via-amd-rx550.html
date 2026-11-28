@@ -138,6 +138,24 @@ DispatchMeshX indireto (contagem na memória da GPU)
     <p>Testes automatizados: <code>mesh_programs_run_as_compute</code>, <code>the_reader_outputs_what_the_pixel_shader_reads</code> e <code>a_mesh_program_without_a_position_is_refused</code> passam, com validação pelo <code>dxil.dll</code> do Windows SDK. A suíte do tradutor caiu de 37 para 34 falhas, todas preexistentes e de testes que exigem SM 6.6 na placa fora do launcher.</p>
   </section>
 
+  <section id="barycentrics">
+    <h2>3b. Personagens invisíveis: <code>SV_Barycentrics</code> (descoberto 28/11/2026)</h2>
+    <p><strong>Sintoma:</strong> em gameplay o mundo/cenário e a interface aparecem, mas os <strong>personagens (e materiais detalhados) ficam invisíveis</strong>. Não é tela preta (isso é o fator de lux, problema separado), não é portão de menu, não é loading. É <strong>geometria que é calculada mas não desenhada</strong>.</p>
+    <p><strong>Causa raiz (medida, correlação 1:1):</strong> instrumentando o tradutor (<code>GAMBIARRA_MESH_SIG=1</code> em <code>mesh_reader.rs</code>, que lista cada entrada do pixel shader e marca as que não recebem saída do VS), um run mostrou <strong>390 entradas <code>SV_Barycentrics</code> (kind 28, <code>row=None</code>) sem saída do VS = exatamente 390 PSOs mesh recusados</strong> pelo host D3D12 com <code>E_INVALIDARG (0x80070057)</code>. Um para um.</p>
+    <p><code>row=None</code> significa que <code>SV_Barycentrics</code> é um <strong>valor gerado pelo hardware</strong> (coordenadas baricêntricas do pixel no triângulo, SM 6.1). Para o PSO ser válido o host precisa de <code>D3D12_FEATURE_D3D12_OPTIONS3.BarycentricsSupported</code>. A <strong>RX 550 (GCN4/Polaris) não suporta barycentrics</strong> — buraco de hardware, igual aos mesh shaders. Os pixel shaders de material do título leem barycentrics (os shaders GCN do console fazem a interpolação eles mesmos a partir dos pesos i/j); sem o recurso, o host recusa esses PSOs e os personagens somem.</p>
+    <p><strong>Por que ninguém via:</strong> o código nunca checava barycentrics — só montava o PSO e engolia o <code>E_INVALIDARG</code> sem detalhe. A debug layer do D3D12 não ajudou (falta o <code>D3D12SDKLayers.dll</code> da Agility ao lado do <code>D3D12Core.dll</code>). O que resolveu foi instrumentar o próprio tradutor.</p>
+    <p><strong>Conserto (em andamento): emular barycentrics no caminho de mesh emulado.</strong> Como ali cada vértice é único de um canto (<code>corner = id % 3</code>, lista de triângulos não indexada), o VS leitor pode carregar os pesos: emite um <code>float3</code> <code>(1,0,0)/(0,1,0)/(0,0,1)</code> por canto (<code>w0=(1−c)(2−c)/2</code>, <code>w1=c(2−c)</code>, <code>w2=c(c−1)/2</code>), que o rasterizador interpola — dando exatamente os pesos baricêntricos, em perspectiva ou tela conforme o modo. O lower do PS passa a ler esses pesos de um interpolante normal (<code>BARYCENTRIC</code>) em vez do valor de sistema.</p>
+    <table>
+      <thead><tr><th>Onde</th><th>O quê</th></tr></thead>
+      <tbody>
+        <tr><td><code>gambiarra-shader/src/emit/lower.rs</code></td><td>Modo <code>with_barycentrics_as_interpolant</code>; <code>barycentric()</code> emite o interpolante <code>BARYCENTRIC</code> (kind 0, empacotado) sem o flag de barycentrics de hardware.</td></tr>
+        <tr><td><code>gambiarra-shader/src/emit/mesh_reader.rs</code></td><td>O VS detecta <code>BARYCENTRIC</code> e preenche os pesos por canto com aritmética float.</td></tr>
+        <tr><td><code>gambiarra-gpu/src/pipeline.rs</code>, <code>pipeline/host.rs</code></td><td><code>translated_bary()</code>; o <code>emulated_mesh</code> usa a variante do PS.</td></tr>
+      </tbody>
+    </table>
+    <p><strong>Estado:</strong> a primeira versão do conserto compila mas ainda <strong>não zerou as recusas</strong> (390 → 389 num run). Suspeita atual: um segundo caminho do tradutor (<code>attributeAtVertex</code>, leitura por vértice) também declara o <em>feature</em> de barycentrics no DXIL, então o PSO é recusado pelo flag de recurso mesmo com a assinatura corrigida. Próximo passo: garantir que a variante de mesh não declare o recurso e emular também as leituras por vértice. Ferramenta de diagnóstico reutilizável: <code>GAMBIARRA_MESH_SIG=1</code>. Doc de trabalho: <code>reports/hardware/PROBLEMA-personagens-invisiveis-mesh-RX550.md</code>.</p>
+  </section>
+
   <section id="medicoes">
     <h2>4. Medições</h2>
     <table>
