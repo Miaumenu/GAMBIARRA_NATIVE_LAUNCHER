@@ -11370,6 +11370,11 @@ impl<'a> Lower<'a> {
     /// Vertex `k` (0 the provoking vertex, as `barycentric` orders them)
     /// of a constant input element's channel, as a float.
     fn vertex_input(&mut self, id: usize, col: u8, k: u8) -> V {
+        // Sem barycentrics de hardware (RX 550): no caminho de mesh emulado o
+        // VS leitor preenche um input flat por canto ([`vertex_input_flat`]).
+        if bary_as_interp() {
+            return self.vertex_input_flat(id, col, k);
+        }
         let e = &mut self.s.inputs[id];
         e.usage |= 1 << col;
         let int = e.comp != 9;
@@ -11399,6 +11404,54 @@ impl<'a> Lower<'a> {
         } else {
             v
         }
+    }
+
+    /// Vertex `k` de um canal, sem `attributeAtVertex`: lê de um input flat
+    /// sintético `NAME_BV{k}` que o mesh reader preenche com o valor do canto
+    /// `k` da primitiva (ver `mesh_reader`). Para hosts sem barycentrics.
+    fn vertex_input_flat(&mut self, id: usize, col: u8, k: u8) -> V {
+        let (base_name, base_index, base_comp, base_cols) = {
+            let e = &self.s.inputs[id];
+            (e.name.clone(), e.index, e.comp, e.cols)
+        };
+        let name = format!("{base_name}_BV{k}");
+        let eid = match self
+            .s
+            .inputs
+            .iter()
+            .position(|e| e.name == name && e.index == base_index)
+        {
+            Some(e) => e,
+            None => {
+                let row = self
+                    .s
+                    .inputs
+                    .iter()
+                    .filter_map(|e| e.row)
+                    .map(|r| r + 1)
+                    .max()
+                    .unwrap_or(0);
+                self.s.inputs.push(SigElement {
+                    name,
+                    index: base_index,
+                    kind: 0,
+                    comp: base_comp,
+                    interp: 1, // flat (constant): o mesh reader dá o valor do canto k
+                    row: Some(row),
+                    col: 0,
+                    cols: base_cols,
+                    usage: 0,
+                    half: false,
+                });
+                self.s.inputs.len() - 1
+            }
+        };
+        self.s.inputs[eid].usage |= 1 << col;
+        let bits = match self.load_any_input(eid, col) {
+            Val::I32(x) => x,
+            _ => self.s.m.i32(0),
+        };
+        self.s.m.cast(self.s.entry, Cast::Bitcast, bits, self.s.t.f32)
     }
 
     /// `x` (an f16 in the low bits) as the low half of VGPR `reg`: 16-bit

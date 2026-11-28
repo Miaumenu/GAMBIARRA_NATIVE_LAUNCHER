@@ -75,6 +75,10 @@ fn build(layout: &MeshLayout, ps_inputs: &[SigElement]) -> Result<HostShader, Sh
     // `BARYCENTRIC` emulando SV_Barycentrics, ver `lower::barycentric`): seu
     // valor vem do canto do vértice, não do layout da malha.
     let mut bary: Option<usize> = None;
+    // Para cada saída: o canto k, quando ela carrega o valor por vértice de um
+    // input flat sintético `NAME_BV{k}` (ver `lower::vertex_input_flat`); senão
+    // None (lê a vértice corrente).
+    let mut corner_of: Vec<Option<u8>> = Vec::new();
     for e in ps_inputs
         .iter()
         .filter(|e| matches!(e.kind, 0 | 3 | 6 | 7) && e.row.is_some())
@@ -82,7 +86,26 @@ fn build(layout: &MeshLayout, ps_inputs: &[SigElement]) -> Result<HostShader, Sh
         if e.kind == 0 && e.name.eq_ignore_ascii_case("BARYCENTRIC") {
             bary = Some(outputs.len());
         }
-        let found = find(e);
+        // Input flat por canto: `NAME_BV{k}` carrega o valor do canto k do
+        // atributo base `NAME` (mesmo index). Procura o base no layout.
+        let per_corner = if e.kind == 0 {
+            e.name.rsplit_once("_BV").and_then(|(base, kstr)| {
+                kstr.parse::<u8>()
+                    .ok()
+                    .filter(|k| *k < 3)
+                    .map(|k| (base.to_string(), k))
+            })
+        } else {
+            None
+        };
+        corner_of.push(per_corner.as_ref().map(|(_, k)| *k));
+        let found = match &per_corner {
+            Some((base, _)) => find(&SigElement {
+                name: base.clone(),
+                ..e.clone()
+            }),
+            None => find(e),
+        };
         sources.push(
             (0..e.cols)
                 .map(|k| match found {
@@ -111,6 +134,7 @@ fn build(layout: &MeshLayout, ps_inputs: &[SigElement]) -> Result<HostShader, Sh
             .max()
             .unwrap_or(0);
         sources.push((0..o.cols).map(|k| Some((false, at + u32::from(k)))).collect());
+        corner_of.push(None);
         outputs.push(SigElement {
             interp: 4,
             row: Some(row),
@@ -199,6 +223,21 @@ fn build(layout: &MeshLayout, ps_inputs: &[SigElement]) -> Result<HostShader, Sh
         [w0, w1, w2]
     });
 
+    // Registros das 3 vértices da primitiva, para os inputs flat por canto
+    // (`NAME_BV{k}`, emulando attributeAtVertex): o índice do canto k está em
+    // prim_record+k; o registro é esse índice × vdw.
+    let vrk: Option<[V; 3]> = corner_of.iter().any(|c| c.is_some()).then(|| {
+        let mut out = [vertex_record; 3];
+        for (k, dst) in out.iter_mut().enumerate() {
+            let kk = s.m.i32(k as u32);
+            let slot_k = s.m.bin(b, Bin::Add, prim_record, kk);
+            let vk = load(&mut s, h_out, slot_k);
+            let vk = s.m.cast(b, Cast::Bitcast, vk, i32t);
+            *dst = s.m.bin(b, Bin::Mul, vk, vdw);
+        }
+        out
+    });
+
     for (id, columns) in sources.iter().enumerate() {
         let float = s.outputs[id].comp == 9;
         for (col, source) in columns.iter().enumerate() {
@@ -209,6 +248,8 @@ fn build(layout: &MeshLayout, ps_inputs: &[SigElement]) -> Result<HostShader, Sh
                     Some((from_primitive, dword)) => {
                         let base = if from_primitive {
                             prim_record
+                        } else if let Some(k) = corner_of[id] {
+                            vrk.unwrap()[k as usize]
                         } else {
                             vertex_record
                         };

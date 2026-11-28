@@ -1,6 +1,6 @@
 # PROBLEMA CENTRAL: personagens/geometria invisíveis na RX 550 — documento de trabalho
 
-**Status:** EM ABERTO. Este é o documento vivo onde vamos moer o problema até resolver.
+**Status:** CAUSA RESOLVIDA no nível de pipeline (28/11) — recusas de PSO mesh **390 → 0** com a emulação de barycentrics (partes 1+2). Confirmação visual da cena com personagens em andamento. Este é o documento vivo.
 **Última atualização:** 28/11/2026.
 **Máquina de referência:** Radeon RX 550 (GCN 4), 2 GB, wave64, SM 6.5, **sem mesh shaders**, sem ReBAR.
 **Título:** GTA VI Xbox Series, versão 1.0.2.1, via GambiarraLauncher.
