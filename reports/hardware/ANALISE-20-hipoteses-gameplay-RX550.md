@@ -100,4 +100,22 @@ Isso dá, de UMA corrida que sobrevive ao gameplay: a imagem dos personagens (B)
 - **Onde a VRAM está:** `**2604 MB de "windows"** (memória do título espelhada) sobre 2424 MB de memória do título` + `**1409 MB são read-only input (a GPU nunca escreve — poderiam viver no cartão, sem cópia de volta)**`. Mais 410 MB de cópias de textura do host.
 - Ou seja: **o maior consumidor é a memória espelhada do título (2604 MB), e 1409 MB dela é duplicação read-only otimizável.** (Hipóteses A1/A6 confirmadas; A2/A9 secundárias.)
 
-**CONCLUSÃO:** a cadeia shader/pipeline está resolvida, o crash está resolvido (`JOIN_LISTS=1`), e **o único muro é a memória**: o mundo precisa de ~3 GB e a RX 550 reserva ~1,6 GB. O caminho é **reduzir as "windows" espelhadas** — especialmente os **1409 MB read-only que podem viver no cartão sem cópia** (o trabalho de memória/memclass já iniciado nos estudos: `GAMBIARRA_CARD_WINDOWS_MB`, `WINDOWS_BAR_MB`, `WINDOWS_OWN`, `SECTION_WINDOW`). Esse é o próximo alvo.
+**CONCLUSÃO:** a cadeia shader/pipeline está resolvida, o crash está resolvido (`JOIN_LISTS=1`), e **o único muro é a memória**: o mundo precisa de ~3 GB de VRAM local e a RX 550 reserva ~1,6 GB.
+
+### Correção da análise de memória (mapeamento do código, 28/11)
+
+A leitura inicial de que as "windows" (2604 MB) enchiam a VRAM estava **errada**. As windows read-only já vivem em **memória do sistema** (heap `D3D12_HEAP_TYPE_CUSTOM` + `MEMORY_POOL_L0`, lida pela GPU via PCIe, **sem ReBAR, sem duplicata em VRAM**) — contam no *shared* (NON_LOCAL, 8,5 GB, sobra), não no *local* (os ~1615 MB que estouram). A conta `card accounting ... in use of a budget` é a VRAM **LOCAL** (`DXGI_MEMORY_SEGMENT_GROUP_LOCAL`).
+
+**Os verdadeiros consumidores da VRAM local são:**
+1. **Cópias de *buffers* do título na placa** — `GAMBIARRA_CARD_BUFFERS` está **ligado por padrão** e põe até `GAMBIARRA_CARD_BUFFERS_MB`≈512 MB de buffers grandes num heap `DEFAULT` (VRAM).
+2. **Cópias de textura do host + render targets** (o grosso da linha de `resource.rs`).
+
+**Levers SEM ReBAR (o alvo certo):**
+- `GAMBIARRA_CARD_BUFFERS=0` — empurra as cópias de buffer para a RAM do sistema (−até 512 MB VRAM; custo: skinning/BVH 4,5→50 ms numa via).
+- `GAMBIARRA_CARD_BUFFERS_MB`=baixo — limita quanto de buffer vai à VRAM.
+- `GAMBIARRA_TEXTURE_BUDGET_MB`=baixo + resolução menor — corta cópias de textura e render targets.
+- `GAMBIARRA_INPLACE=1` — para windows sobre memória privada do título, abre um heap L0 sobre as próprias páginas (zero cópia), mas libera *sistema*, não VRAM (risco: título não pode liberar/VirtualProtect essas páginas).
+
+O `WINDOWS_BAR_MB` (heap `GPU_UPLOAD`) precisa de ReBAR e se auto-desliga na RX 550; `CARD_WINDOWS_MB` vai na direção errada (põe windows EM VRAM). `SECTION_WINDOW` não existe no código.
+
+**Teste em curso:** `CARD_BUFFERS=0` + `TEXTURE_BUDGET_MB` baixo + 360p + `JOIN_LISTS=1`, medindo se a VRAM local cai abaixo do budget e o loading avança.
