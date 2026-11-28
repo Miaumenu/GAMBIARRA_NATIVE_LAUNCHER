@@ -118,4 +118,10 @@ A leitura inicial de que as "windows" (2604 MB) enchiam a VRAM estava **errada**
 
 O `WINDOWS_BAR_MB` (heap `GPU_UPLOAD`) precisa de ReBAR e se auto-desliga na RX 550; `CARD_WINDOWS_MB` vai na direção errada (põe windows EM VRAM). `SECTION_WINDOW` não existe no código.
 
-**Teste em curso:** `CARD_BUFFERS=0` + `TEXTURE_BUDGET_MB` baixo + 360p + `JOIN_LISTS=1`, medindo se a VRAM local cai abaixo do budget e o loading avança.
+### Iterações de redução de VRAM (28/11, medido)
+
+1. **`CARD_BUFFERS=0` + `TEXTURE_BUDGET_MB=250` + 360p display:** VRAM local 3004 → **2702 MB** (texturas caíram para 286 MB). Ainda ~1100 MB acima do budget (1596). A conta local+shared revelou: **shared 9406 MB** (as windows vivem aqui, com folga — confirmando que windows NÃO são o problema de VRAM), **local 2702 MB** com só 286 MB de texturas → **o resto (~2400 MB) são render targets.**
+2. **Causa dos render targets grandes = o título renderiza em 4K interno** (alvos RGBA16F de ~66 MB cada; G-buffer+shadow maps+intermediários 4K ≈ 1–2 GB). O display baixo (360p) não muda isso — é a resolução **interna** que conta.
+3. **`GAMBIARRA_RENDER_SIZE=1280x720`** (força o render interno a 720p; aplicado: log `title renders at this size inside w=1280 h=720`): VRAM local cedo **1064 MB — ABAIXO do budget de 1723**. 720p tem ~9× menos pixels que 4K → os render targets encolhem de ~2000 MB para ~220 MB. **Este é o lever certo para a VRAM local.** Verificação no gameplay (17k draws) em curso.
+
+**Resumo do caminho de memória:** `GAMBIARRA_RENDER_SIZE=1280x720` (ou menor) para os render targets + `CARD_BUFFERS=0` para os buffers + `TEXTURE_BUDGET_MB` moderado para as texturas = VRAM local sob o budget → sem paginar → loading termina → gameplay visível. Tudo sem ReBAR, só flags.
