@@ -144,6 +144,17 @@ fn build(layout: &MeshLayout, ps_inputs: &[SigElement]) -> Result<HostShader, Sh
         });
     }
 
+    // O D3D12 só tem 32 registradores de entrada (rows 0..31). A emulação de
+    // barycentrics por canto (`NAME_BV{k}`, 3 por atributo lido por vértice)
+    // pode estourar isso em shaders com muitos atributos: o driver aceita o PSO
+    // mas quebra ao compilá-lo. Recusa esses (ficam sem desenhar) em vez de
+    // crashar o jogo.
+    if outputs.iter().filter_map(|e| e.row).any(|r| r >= 32) {
+        return Err(unsupported(
+            "mesh reader over the 32 input register budget (barycentrics emulation)",
+        ));
+    }
+
     // Interpolation: the pixel shader's own (elements of a row share theirs there; one
     // made up per kind put a flat float beside a smooth one and the host refused the
     // pipeline), and as `emit_program` declares vertex outputs for a pixel shader that
