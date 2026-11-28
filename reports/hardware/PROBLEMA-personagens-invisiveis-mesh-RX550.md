@@ -86,6 +86,10 @@ Instrumentei `mesh_reader.rs::build` com `GAMBIARRA_MESH_SIG=1` (loga toda entra
 
 ## 4. PLANO DE ATAQUE — EMULAR BARYCENTRICS
 
+> **PROGRESSO (28/11 noite).** Parte 1 FEITA e commitada (`f7ea89a`): `with_barycentrics_as_interpolant` + `barycentric()` emite o interpolante `BARYCENTRIC`; `mesh_reader` o preenche por canto; `emulated_mesh` usa `translated_bary()`. Medido: **0 `SV_Barycentrics`, 197 `BARYCENTRIC`** na assinatura — a parte 1 funciona. MAS as recusas ficaram em **390→389**: os 390 shaders usam o caminho **`per_vertex`/`attributeAtVertex`** (leem P0, P1−P0, P2−P0 por vértice), que emite o op `attributeAtVertex` de hardware **e** declara o feature de barycentrics no DXIL em **`lower.rs:11381`** (além do `3180` que já tratei). É tudo-ou-nada: sem emular o `attributeAtVertex`, nenhum passa. **PARTE 2 (a fazer):** no mesh emulado o VS leitor tem as 3 vértices da primitiva no buffer — exportá-las como atributos *flat* e reescrever cada `attributeAtVertex(row, vértice)` para ler o flat correspondente; aí o DXIL não declara barycentrics e o PSO é aceito. Ver `lower.rs` em `Eval::Weights`/`per_vertex`/`attributeAtVertex` (11134–11391).
+
+
+
 Como a RX 550 não gera `SV_Barycentrics`, e nós **já controlamos** o VS do caminho de mesh emulado (e sabemos o canto de cada vértice: `corner = id % 3`, ver `mesh_reader.rs`), dá para **emular** barycentrics: o VS emite as coordenadas como um interpolante normal e o PS passa a lê-las desse registro em vez do valor de sistema.
 
 ### Passo 1 — VS emite barycentrics (`mesh_reader.rs`)
