@@ -72,6 +72,10 @@ pub(crate) struct Shader {
     /// A mesh shader as compute, for hosts without mesh shaders ([`Shader::mesh_compute`]).
     #[cfg(windows)]
     mesh_compute: OnceLock<Option<MeshCompute>>,
+    /// The pixel program translated emulating `SV_Barycentrics` as a regular
+    /// interpolant, for the emulated-mesh draw ([`Shader::translated_bary`]).
+    #[cfg(windows)]
+    bary_ps: OnceLock<Option<gambiarra_shader::emit::HostShader>>,
     /// What `GAMBIARRA_NEUTRAL_PASSES` gives it ([`crate::neutral`]), found on first ask.
     #[cfg(windows)]
     neutral: OnceLock<Option<Arc<crate::neutral::Rule>>>,
@@ -141,6 +145,8 @@ fn shader(stage: &'static str, bytes: &[u8]) -> Arc<Shader> {
                 translated: OnceLock::new(),
                 #[cfg(windows)]
                 mesh_compute: OnceLock::new(),
+                #[cfg(windows)]
+                bary_ps: OnceLock::new(),
                 #[cfg(windows)]
                 neutral: OnceLock::new(),
             })
@@ -232,6 +238,28 @@ impl Shader {
                             hash = %self.hash,
                             error = %e,
                             "mesh shader does not translate as compute; its draws are dropped"
+                        );
+                        None
+                    }
+                }
+            })
+            .as_ref()
+    }
+
+    /// The pixel program translated emulating `SV_Barycentrics` as a regular
+    /// interpolant the mesh reader fills per corner, for the emulated-mesh draw
+    /// on hosts without hardware barycentrics (RX 550). Made on first use.
+    pub(crate) fn translated_bary(&self) -> Option<&gambiarra_shader::emit::HostShader> {
+        self.bary_ps
+            .get_or_init(|| {
+                match gambiarra_shader::emit::translate_barycentrics_as_interpolant(&self.container)
+                {
+                    Ok(host) => Some(host),
+                    Err(e) => {
+                        tracing::warn!(
+                            hash = %self.hash,
+                            error = %e,
+                            "pixel shader does not translate with emulated barycentrics"
                         );
                         None
                     }

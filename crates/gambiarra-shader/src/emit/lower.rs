@@ -1375,6 +1375,28 @@ pub(super) fn take_mesh_layout() -> Option<super::MeshLayout> {
     MESH_LAYOUT.with(|l| l.borrow_mut().take())
 }
 
+thread_local! {
+    /// Whether `SV_Barycentrics` is emulated as a regular interpolant (semantic
+    /// `BARYCENTRIC`) the mesh reader VS fills per corner, for hosts without
+    /// hardware barycentrics (RX 550 / GCN4) ([`with_barycentrics_as_interpolant`]).
+    static BARY_INTERP: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Runs `translate` emulating `SV_Barycentrics` as a regular interpolant the
+/// mesh reader VS fills per corner. Only valid where the vertex stage is the
+/// mesh reader (unique per-corner vertices): the emulated-mesh draw.
+pub(super) fn with_barycentrics_as_interpolant<R>(translate: impl FnOnce() -> R) -> R {
+    let before = BARY_INTERP.replace(true);
+    let result = translate();
+    BARY_INTERP.set(before);
+    result
+}
+
+/// See [`with_barycentrics_as_interpolant`].
+fn bary_as_interp() -> bool {
+    BARY_INTERP.get()
+}
+
 /// Each element's first dword in a record of one dword per column, and the record's dwords
 /// after `first` (where the elements start).
 fn record_offsets(elements: &[SigElement], first: u32) -> (Vec<u32>, u32) {
@@ -3073,7 +3095,18 @@ impl<'a> Lower<'a> {
         }
         // One element per interpolation mode (the console's own, if its
         // signature declares one): DXIL allows two.
-        let bary = |e: &SigElement| e.kind == 28;
+        // Sem barycentrics de hardware (RX 550): o modo as-interpolant
+        // ([`with_barycentrics_as_interpolant`]) usa um interpolante normal
+        // `BARYCENTRIC` (kind 0, empacotado) que o mesh reader VS preenche por
+        // canto; senão, o `SV_Barycentrics` do hardware.
+        let as_interp = bary_as_interp();
+        let bary = |e: &SigElement| {
+            if as_interp {
+                e.kind == 0 && e.name == "BARYCENTRIC"
+            } else {
+                e.kind == 28
+            }
+        };
         let id = match self
             .s
             .inputs
@@ -3086,20 +3119,47 @@ impl<'a> Lower<'a> {
                 if index >= 2 {
                     return Val::Missing("barycentrics of a third interpolation mode");
                 }
-                // A system value the validator wants unpacked (packing
-                // location -1), like other non-packed system values.
-                self.s.inputs.push(SigElement {
-                    name: "SV_Barycentrics".into(),
-                    index,
-                    kind: 28,
-                    comp: 9,
-                    interp: mode,
-                    row: None,
-                    col: 0,
-                    cols: 3,
-                    usage: 0,
-                    half: false,
-                });
+                if as_interp {
+                    // Um interpolante float3 (pesos x,y,z dos vértices 0,1,2),
+                    // empacotado num registrador livre; o mesh reader VS o
+                    // preenche por canto. A interpolação do rasterizador nesses
+                    // valores dá os pesos baricêntricos — igual ao hardware.
+                    let row = self
+                        .s
+                        .inputs
+                        .iter()
+                        .filter_map(|e| e.row)
+                        .map(|r| r + 1)
+                        .max()
+                        .unwrap_or(0);
+                    self.s.inputs.push(SigElement {
+                        name: "BARYCENTRIC".into(),
+                        index,
+                        kind: 0,
+                        comp: 9,
+                        interp: mode,
+                        row: Some(row),
+                        col: 0,
+                        cols: 3,
+                        usage: (1 << 3) - 1,
+                        half: false,
+                    });
+                } else {
+                    // A system value the validator wants unpacked (packing
+                    // location -1), like other non-packed system values.
+                    self.s.inputs.push(SigElement {
+                        name: "SV_Barycentrics".into(),
+                        index,
+                        kind: 28,
+                        comp: 9,
+                        interp: mode,
+                        row: None,
+                        col: 0,
+                        cols: 3,
+                        usage: 0,
+                        half: false,
+                    });
+                }
                 self.s.inputs.len() - 1
             }
         };
@@ -3107,9 +3167,18 @@ impl<'a> Lower<'a> {
         if e.col != 0 || e.cols < 3 {
             return Val::Missing("a console barycentrics element without i and j");
         }
-        e.row = None;
         e.interp = mode;
-        self.s.flags |= flags::BARYCENTRICS;
+        if as_interp {
+            if e.row.is_none() {
+                e.row = Some(0);
+            }
+            if e.usage == 0 {
+                e.usage = (1 << 3) - 1;
+            }
+        } else {
+            e.row = None;
+            self.s.flags |= flags::BARYCENTRICS;
+        }
         self.load_any_input(id, index + 1)
     }
 

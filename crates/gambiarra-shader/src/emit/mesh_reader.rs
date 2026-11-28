@@ -71,10 +71,17 @@ fn build(layout: &MeshLayout, ps_inputs: &[SigElement]) -> Result<HostShader, Sh
     // position, clip and cull distances.
     let mut outputs: Vec<SigElement> = Vec::new();
     let mut sources: Vec<Vec<Source>> = Vec::new();
+    // Índice da saída que carrega os pesos baricêntricos (interpolante
+    // `BARYCENTRIC` emulando SV_Barycentrics, ver `lower::barycentric`): seu
+    // valor vem do canto do vértice, não do layout da malha.
+    let mut bary: Option<usize> = None;
     for e in ps_inputs
         .iter()
         .filter(|e| matches!(e.kind, 0 | 3 | 6 | 7) && e.row.is_some())
     {
+        if e.kind == 0 && e.name.eq_ignore_ascii_case("BARYCENTRIC") {
+            bary = Some(outputs.len());
+        }
         let found = find(e);
         sources.push(
             (0..e.cols)
@@ -171,21 +178,46 @@ fn build(layout: &MeshLayout, ps_inputs: &[SigElement]) -> Result<HostShader, Sh
     let vdw = s.m.i32(layout.vertex_dwords);
     let vertex_record = s.m.bin(b, Bin::Mul, vertex, vdw);
 
+    // Pesos baricêntricos por canto (interpolante BARYCENTRIC, emulando
+    // SV_Barycentrics onde o hardware não tem): w0=(1-c)(2-c)/2, w1=c(2-c),
+    // w2=c(c-1)/2, com c = corner ∈ {0,1,2}. O rasterizador interpola esses
+    // valores → os pesos baricêntricos, igual ao hardware.
+    let bary_weights = bary.map(|_| {
+        let f32t = s.t.f32;
+        let fc = s.m.cast(b, Cast::UiToFp, corner, f32t);
+        let f1 = s.m.f32(0x3f80_0000); // 1.0
+        let f2 = s.m.f32(0x4000_0000); // 2.0
+        let fh = s.m.f32(0x3f00_0000); // 0.5
+        let one_minus = s.m.bin(b, Bin::Sub, f1, fc);
+        let two_minus = s.m.bin(b, Bin::Sub, f2, fc);
+        let c_minus1 = s.m.bin(b, Bin::Sub, fc, f1);
+        let w0a = s.m.bin(b, Bin::Mul, one_minus, two_minus);
+        let w0 = s.m.bin(b, Bin::Mul, w0a, fh);
+        let w1 = s.m.bin(b, Bin::Mul, fc, two_minus);
+        let w2a = s.m.bin(b, Bin::Mul, fc, c_minus1);
+        let w2 = s.m.bin(b, Bin::Mul, w2a, fh);
+        [w0, w1, w2]
+    });
+
     for (id, columns) in sources.iter().enumerate() {
         let float = s.outputs[id].comp == 9;
         for (col, source) in columns.iter().enumerate() {
-            let value = match *source {
-                Some((from_primitive, dword)) => {
-                    let base = if from_primitive {
-                        prim_record
-                    } else {
-                        vertex_record
-                    };
-                    let k = s.m.i32(dword);
-                    let place = s.m.bin(b, Bin::Add, base, k);
-                    load(&mut s, h_out, place)
+            let value = if Some(id) == bary {
+                bary_weights.unwrap()[col.min(2)]
+            } else {
+                match *source {
+                    Some((from_primitive, dword)) => {
+                        let base = if from_primitive {
+                            prim_record
+                        } else {
+                            vertex_record
+                        };
+                        let k = s.m.i32(dword);
+                        let place = s.m.bin(b, Bin::Add, base, k);
+                        load(&mut s, h_out, place)
+                    }
+                    None => s.m.f32(0),
                 }
-                None => s.m.f32(0),
             };
             let (name, value) = if float {
                 ("storeOutput.f32", value)

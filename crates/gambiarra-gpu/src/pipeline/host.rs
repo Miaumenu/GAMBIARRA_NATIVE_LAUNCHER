@@ -1226,11 +1226,14 @@ fn emulated_mesh(
     let Some((cs, layout)) = ms.mesh_compute() else {
         return refuse("a mesh shader that does not translate as compute", shaders);
     };
+    // A variante do PS que emula SV_Barycentrics como interpolante: o host
+    // (RX 550) não tem barycentrics de hardware, e aqui o VS leitor preenche
+    // os pesos por canto. Para PS sem barycentrics é idêntica à normal.
     let ps_t = match ps {
-        Some(ps) => Some(ps.translated()?),
+        Some(ps) => Some(ps.translated_bary()?),
         None => None,
     };
-    let vs = match gambiarra_shader::emit::mesh_reader_vs(layout, ps_t.map(|t| &t.host.dxil[..]))
+    let vs = match gambiarra_shader::emit::mesh_reader_vs(layout, ps_t.map(|h| &h.dxil[..]))
     {
         Ok(vs) => vs,
         Err(e) => {
@@ -1303,8 +1306,8 @@ fn emulated_mesh(
 
     // Drawing what it stored: the reader, then the title's pixel stage.
     let mut stages = vec![(ms, &vs, D3D12_SHADER_VISIBILITY_VERTEX)];
-    if let (Some(ps), Some(t)) = (ps, ps_t) {
-        stages.push((ps, &t.host, D3D12_SHADER_VISIBILITY_PIXEL));
+    if let (Some(ps), Some(h)) = (ps, ps_t) {
+        stages.push((ps, h, D3D12_SHADER_VISIBILITY_PIXEL));
     }
     let Params {
         params,
@@ -1326,7 +1329,7 @@ fn emulated_mesh(
         // SAFETY: a borrowed pointer the description never releases.
         pRootSignature: unsafe { std::mem::transmute_copy(&root) },
         VS: bytecode(&vs.dxil),
-        PS: ps_t.map_or(D3D12_SHADER_BYTECODE::default(), |t| bytecode(&t.host.dxil)),
+        PS: ps_t.map_or(D3D12_SHADER_BYTECODE::default(), |h| bytecode(&h.dxil)),
         BlendState: host_blend(&g.blend, &g.targets),
         SampleMask: g.sample_mask,
         RasterizerState: host.rasterizer(g.rasterizer),

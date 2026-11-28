@@ -478,6 +478,15 @@ pub fn translate_mesh_as_compute(container: &[u8]) -> Result<(HostShader, MeshLa
     Ok((shader, layout))
 }
 
+/// Translates a program emulating `SV_Barycentrics` as a regular interpolant
+/// (semantic `BARYCENTRIC`) the [`mesh_reader_vs`] fills per corner, for hosts
+/// without hardware barycentrics (RX 550 / GCN4). Use only for the pixel stage
+/// of an emulated-mesh draw: its vertex stage (the mesh reader) has unique
+/// per-corner vertices, so it can carry per-corner weights.
+pub fn translate_barycentrics_as_interpolant(container: &[u8]) -> Result<HostShader, ShaderError> {
+    lower::with_barycentrics_as_interpolant(|| translate(container))
+}
+
 /// One dword of user data and the root parameter that fills it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct UserData {
