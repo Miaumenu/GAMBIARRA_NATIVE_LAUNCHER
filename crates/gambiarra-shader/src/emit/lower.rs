@@ -11414,6 +11414,23 @@ impl<'a> Lower<'a> {
             let e = &self.s.inputs[id];
             (e.name.clone(), e.index, e.comp, e.cols)
         };
+        // Canto 0 = vértice provocador = o atributo base lido flat: reusa o
+        // registrador do próprio atributo em vez de um `_BV0` extra (economiza
+        // 1 registrador por atributo no orçamento de 32), quando o base está
+        // livre ou já é flat.
+        if k == 0 {
+            let e = &self.s.inputs[id];
+            if e.usage == 0 || e.interp == 1 {
+                let e = &mut self.s.inputs[id];
+                e.interp = 1;
+                e.usage |= 1 << col;
+                let bits = match self.load_any_input(id, col) {
+                    Val::I32(x) => x,
+                    _ => self.s.m.i32(0),
+                };
+                return self.s.m.cast(self.s.entry, Cast::Bitcast, bits, self.s.t.f32);
+            }
+        }
         let name = format!("{base_name}_BV{k}");
         let eid = match self
             .s
