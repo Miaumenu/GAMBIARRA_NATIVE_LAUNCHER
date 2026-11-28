@@ -142,11 +142,17 @@ void lux() {
     uint at = record * 256;
     ring.Store4(at + 32, output.Load4(0));
     ring.Store4(at + 48, asuint(input.Load(int3(0, 0, 0))));
-    // force (GAMBIARRA_FORCE_LUX): write a factor over the lux output, which
-    // was measured to be 0 (scaling all lighting to black). The output is
-    // (factor, 1/factor, ...).
+    // force (GAMBIARRA_FORCE_LUX): o ComputeLuxCompressionInfo do titulo foi
+    // medido devolvendo fator 0 (toda a luz x0 = preto). Aqui sobrescrevemos a
+    // saida (factor, 1/factor, ...) com uma AUTO-EXPOSICAO adaptativa: o fator =
+    // alvo / luminancia da cena (a faixa de luminancia esta no proprio input),
+    // clampado. Assim cada cena fica exposta certa (nem branco, nem preto),
+    // ao contrario de um fator constante. force_value e o alvo (~0.3-1.0).
     if (force_on != 0) {
-        float v = force_value;
+        float4 inp = input.Load(int3(0, 0, 0));
+        float lum = max(max(inp.x, inp.y), max(inp.z, inp.w));
+        float v = (lum > 1e-4) ? (force_value / lum) : force_value;
+        v = clamp(v, 1e-3, 4.0);
         output.Store4(0, asuint(float4(v, 1.0 / v, v, 1.0 / v)));
     }
 }
