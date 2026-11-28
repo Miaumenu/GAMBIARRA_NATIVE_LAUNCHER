@@ -64,6 +64,9 @@ pub(crate) struct Shader {
     /// Its part in the stand-in for the indirect light.
     #[cfg(windows)]
     pub(crate) ambient: Option<crate::ambient::Role>,
+    /// Its part in the light probe ([`crate::lightprobe`]), if looked at.
+    #[cfg(all(windows, feature = "diagnostics"))]
+    pub(crate) probe: Option<crate::lightprobe::Role>,
     #[cfg(windows)]
     translated: OnceLock<Option<Translated>>,
     /// A mesh shader as compute, for hosts without mesh shaders ([`Shader::mesh_compute`]).
@@ -132,6 +135,8 @@ fn shader(stage: &'static str, bytes: &[u8]) -> Arc<Shader> {
                 ambient: (stage == "compute")
                     .then(|| crate::ambient::role(bytes))
                     .flatten(),
+                #[cfg(all(windows, feature = "diagnostics"))]
+                probe: crate::lightprobe::role(bytes),
                 #[cfg(windows)]
                 translated: OnceLock::new(),
                 #[cfg(windows)]

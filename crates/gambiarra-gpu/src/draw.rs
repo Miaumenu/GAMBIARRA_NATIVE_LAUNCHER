@@ -3366,6 +3366,68 @@ impl State {
     }
 
     /// Runs a dispatch on the host.
+    /// The place in the bound view heap of the view a shader of the bound
+    /// pipeline reads through a table at (root parameter, dwords into the
+    /// table). Ported from Belobug/VIctory-Belobug-AMD (`draw.rs`, GPL-3.0).
+    #[cfg(all(windows, feature = "diagnostics"))]
+    fn table_handle(
+        &self,
+        t: &crate::pipeline::Translated,
+        compute: bool,
+        kind: gambiarra_shader::ResourceType,
+        (slot, offset): (u8, u32),
+    ) -> Option<windows::Win32::Graphics::Direct3D12::D3D12_GPU_DESCRIPTOR_HANDLE> {
+        let heap = (self.heaps[0] != 0)
+            .then(|| crate::descriptor::heap(self.heaps[0] as This).host())
+            .flatten()?;
+        t.used.iter().find(|u| {
+            u.kind == kind
+                && u.root == RootType::Table
+                && (u.slot, u.table_offset_dwords) == (slot, offset)
+        })?;
+        let start = match self.ambient_tables.iter().find(|m| m.0 == slot) {
+            Some(m) => m.1,
+            None => self.user_value(compute, slot, RootType::Table, 0),
+        };
+        Some(heap.gpu_handle((start + offset * 4) / 32))
+    }
+
+    /// The light probe after a draw or dispatch ([`crate::lightprobe`]):
+    /// reads the title's exposure or lux program's inputs/outputs. Returns
+    /// whether it replaced the list's compute root signature and pipeline.
+    #[cfg(all(windows, feature = "diagnostics"))]
+    fn light_probe(&mut self, list: &HostList, p: &HostPipeline, compute: bool) -> bool {
+        use crate::lightprobe::{AVERAGE, BEFORE, LUX_IN, LUX_OUT, Role};
+        use gambiarra_shader::ResourceType;
+        let Some(stage) = p.stages.iter().find(|s| s.shader.probe.is_some()) else {
+            return false;
+        };
+        let t = stage.translated();
+        match (stage.shader.probe, compute) {
+            (Some(Role::Exposure), false) => match (
+                self.table_handle(t, false, ResourceType::Srv, AVERAGE),
+                self.table_handle(t, false, ResourceType::Srv, BEFORE),
+            ) {
+                (Some(a), Some(b)) => crate::lightprobe::after_exposure(list, a, b),
+                _ => {
+                    once!("light probe: the exposure program's inputs are not where they were");
+                    false
+                }
+            },
+            (Some(Role::Lux), true) => match (
+                self.table_handle(t, true, ResourceType::Srv, LUX_IN),
+                self.table_handle(t, true, ResourceType::Uav, LUX_OUT),
+            ) {
+                (Some(a), Some(b)) => crate::lightprobe::after_lux(list, a, b),
+                _ => {
+                    once!("light probe: the lux program's views are not where they were");
+                    false
+                }
+            },
+            _ => false,
+        }
+    }
+
     pub(crate) fn dispatch(&mut self, list: &HostList, x: u32, y: u32, z: u32, flags: u32) {
         // It may write the arguments a window holds clamped.
         self.window = None;
@@ -3470,6 +3532,11 @@ impl State {
             && crate::ambient::on()
             && self.ambient(list, p, role)
         {
+            self.host_pipeline = 0;
+            self.host_roots[1] = 0;
+        }
+        #[cfg(all(windows, feature = "diagnostics"))]
+        if crate::lightprobe::probing() && self.light_probe(list, p, true) {
             self.host_pipeline = 0;
             self.host_roots[1] = 0;
         }
@@ -4745,6 +4812,14 @@ impl State {
             };
             self.drew(crate::pipeline::host_pipeline(self.pipeline as This));
             DRAWN.fetch_add(1, Ordering::Relaxed);
+            #[cfg(all(windows, feature = "diagnostics"))]
+            if crate::lightprobe::on()
+                && let Some(p) = crate::pipeline::host_pipeline(self.pipeline as This)
+                && self.light_probe(list, p, false)
+            {
+                self.host_pipeline = 0;
+                self.host_roots[1] = 0;
+            }
         }
         if !ran {
             DROPPED.fetch_add(1, Ordering::Relaxed);
@@ -4855,6 +4930,14 @@ impl State {
             };
             self.drew(crate::pipeline::host_pipeline(self.pipeline as This));
             DRAWN.fetch_add(1, Ordering::Relaxed);
+            #[cfg(all(windows, feature = "diagnostics"))]
+            if crate::lightprobe::on()
+                && let Some(p) = crate::pipeline::host_pipeline(self.pipeline as This)
+                && self.light_probe(list, p, false)
+            {
+                self.host_pipeline = 0;
+                self.host_roots[1] = 0;
+            }
         }
         if !ran {
             DROPPED.fetch_add(1, Ordering::Relaxed);

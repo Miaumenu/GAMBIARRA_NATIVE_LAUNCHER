@@ -51,6 +51,8 @@ mod inplace;
 mod land;
 pub mod list;
 #[cfg(windows)]
+#[cfg(all(windows, feature = "diagnostics"))]
+mod lightprobe;
 mod memclass;
 mod memory;
 #[cfg(windows)]
