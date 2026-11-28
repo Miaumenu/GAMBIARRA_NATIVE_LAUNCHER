@@ -37,6 +37,25 @@ pub fn mesh_reader_vs(layout: &MeshLayout, ps: Option<&[u8]>) -> Result<HostShad
 type Source = Option<(bool, u32)>;
 
 fn build(layout: &MeshLayout, ps_inputs: &[SigElement]) -> Result<HostShader, ShaderError> {
+    // Diagnóstico (GAMBIARRA_MESH_SIG): lista cada entrada do pixel shader e marca
+    // as que NÃO recebem saída do VS gerado (filtro kind∈{0,3,6,7} e row). Uma
+    // entrada DROPPED que o PS realmente lê faz o PSO ser recusado (E_INVALIDARG).
+    if std::env::var_os("GAMBIARRA_MESH_SIG").is_some() {
+        for e in ps_inputs {
+            let kept = matches!(e.kind, 0 | 3 | 6 | 7) && e.row.is_some();
+            eprintln!(
+                "MESH_SIG ps_input name={} kind={} index={} row={:?} cols={} comp={} interp={} {}",
+                e.name,
+                e.kind,
+                e.index,
+                e.row,
+                e.cols,
+                e.comp,
+                e.interp,
+                if kept { "kept" } else { "DROPPED(no VS output)" }
+            );
+        }
+    }
     let unsupported = |what| ShaderError::Unsupported { offset: 0, what };
     let same = |a: &SigElement, b: &SigElement| {
         a.kind == b.kind && a.index == b.index && a.name.eq_ignore_ascii_case(&b.name)

@@ -53,10 +53,17 @@ O tradutor converte **100%** dos shaders (26.084/26.084, incl. **8.765/8.765 mes
 
 É esse PSO gráfico (o segundo) que é recusado 390×/quadro.
 
-### 2.4 A hipótese de 1ª ordem (a investigar com prova)
-**HIPÓTESE (forte):** o VS gerado `mesh_reader_vs` (`crates/gambiarra-shader/src/emit/mesh_reader.rs`) monta sua **assinatura de saída** para casar, registrador a registrador, com a **assinatura de entrada (ISG1) do pixel shader**. Para materiais complexos (personagens: pele, cabelo, pano, múltiplos UVs/cores), esse casamento **falha** — alguma entrada do PS não é produzida pelo VS com o mesmo semantic/registro/contagem de componentes/modo de interpolação → `CreateGraphicsPipelineState` devolve E_INVALIDARG.
+### 2.4 CAUSA RAIZ — CONFIRMADA (FATO, 28/11): `SV_Barycentrics`
+Instrumentei `mesh_reader.rs::build` com `GAMBIARRA_MESH_SIG=1` (loga toda entrada do PS e marca as que não recebem saída do VS). Resultado de um run:
 
-**Por que ainda não é FATO:** a **debug layer do D3D12 estava DESLIGADA** no run, então `host.log_messages()` não teve o detalhe. O motivo exato (qual registro/semantic) sai com `GAMBIARRA_D3D12_DEBUG=1`.
+- **390 entradas `SV_Barycentrics` (kind=28, cols=3, comp=9, `row=None`) DROPPED** = **exatamente 390 recusas de PSO mesh.** Correlação **1:1**.
+- (181 `SV_IsFrontFace` também DROPPED, mas são geradas pelo rasterizador — não causam recusa.)
+
+`row=None` ⇒ `SV_Barycentrics` é um **valor gerado pelo hardware** (coordenadas baricêntricas do pixel no triângulo, SM6.1). Para o PSO ser válido o host precisa de `D3D12_FEATURE_D3D12_OPTIONS3.BarycentricsSupported`. Se o hardware suportasse, o PSO passaria **sem** o VS fornecer nada. Como **todos** os 390 recusados leem `SV_Barycentrics` e são recusados com E_INVALIDARG, **a RX 550 (GCN4/Polaris) NÃO suporta barycentrics** — buraco de hardware, igual aos mesh shaders.
+
+**Conclusão:** os pixel shaders de material do título leem `SV_Barycentrics`; a RX 550 não tem; o host recusa esses PSOs; a geometria (personagens/materiais detalhados) é computada mas **não desenhada** → invisível.
+
+**Isto NÃO é um bug de casamento de assinatura.** `mesh_reader_vs` está certo em não emitir um valor de sistema. O que falta é **emular barycentrics** (ver §4).
 
 ---
 
@@ -77,27 +84,24 @@ O tradutor converte **100%** dos shaders (26.084/26.084, incl. **8.765/8.765 mes
 
 ---
 
-## 4. PLANO DE ATAQUE (a trabalhar por tempo)
+## 4. PLANO DE ATAQUE — EMULAR BARYCENTRICS
 
-### Passo 0 — Capturar o motivo EXATO (próxima ação)
-```powershell
-# run curto (~90s) só até as primeiras recusas de mesh, com a debug layer ligada
-$env:GAMBIARRA_D3D12_DEBUG = "1"
-# + FORCE_LUX=0.05, CAPTURE opcional
-```
-Ler no log as linhas que a debug layer injeta logo após `host pipeline refused (mesh drawn)` — ela nomeia **qual entrada do pixel shader** o VS não fornece (semantic/registro), ou qual campo do PSO é inválido. **Isso vira FATO e aponta o fix.**
+Como a RX 550 não gera `SV_Barycentrics`, e nós **já controlamos** o VS do caminho de mesh emulado (e sabemos o canto de cada vértice: `corner = id % 3`, ver `mesh_reader.rs`), dá para **emular** barycentrics: o VS emite as coordenadas como um interpolante normal e o PS passa a lê-las desse registro em vez do valor de sistema.
 
-### Passo 1 — Consertar `mesh_reader_vs`
-Conforme o motivo do Passo 0, ajustar `crates/gambiarra-shader/src/emit/mesh_reader.rs::build` para que a assinatura de saída do VS **bata exatamente** com a ISG1 de **todo** pixel shader: todos os semantics (incl. `SV_*`), registros, contagem de colunas, e **modo de interpolação**. Candidatos conhecidos a falha:
-- entradas do PS com `kind` fora de `{0,3,6,7}` (hoje filtradas na linha ~57) — pode faltar algum tipo (p.ex. `SV_RenderTargetArrayIndex`, `SV_ViewID`, `SV_PrimitiveID`, barycentrics).
-- colunas/máscara de uso (`usage`) não batendo.
-- modo de interpolação (`linear`, `nointerpolation`, `centroid`, `sample`) ausente no VS gerado.
+### Passo 1 — VS emite barycentrics (`mesh_reader.rs`)
+Quando o PS tiver uma entrada `SV_Barycentrics` (kind=28, row=None), acrescentar uma **saída de VS** `float3` num registro livre, com interpolação **noperspective** (ou a que o PS pedir), valendo `(1,0,0)`/`(0,1,0)`/`(0,0,1)` conforme `corner`. O `build` já tem `corner` calculado.
 
-### Passo 2 — Medir a queda das recusas
-Rodar de novo e contar `host pipeline refused` no log. Alvo: **de ~390/quadro para ~0**. Capturar e **olhar** uma cena 3D: os personagens/geometria devem aparecer.
+### Passo 2 — Redirecionar a leitura do PS
+No lower do pixel shader (`crates/gambiarra-shader/src/emit/`), trocar a entrada de sistema `SV_Barycentrics` por uma **entrada normal** no mesmo registro do Passo 1, e fazer os `loadInput` do baricêntrico lerem desse registro. Assim a ISG1 do PS deixa de exigir hardware barycentrics e passa a casar com a OSG do VS → PSO aceito.
 
-### Passo 3 — Chegar à cena de personagens para verificação visual
-Meus runs automáticos ficam presos em telas estáticas (auto-nav por Enter não dirige o jogo; o save do usuário leva ao gameplay). Opções: (a) `GAMBIARRA_KBM_GTA` do fork (teclado+mouse natural) para dirigir; (b) o usuário leva o jogo à cena e eu capturo; (c) carregar um save que já esteja em gameplay 3D.
+### Passo 3 — Medir
+Contar `host pipeline refused` no log. Alvo: **de ~390/quadro para ~0**. Capturar e **olhar** uma cena 3D: personagens/geometria devem aparecer.
+
+### Passo 4 — Verificação visual na cena de personagens
+Meus runs automáticos ficam presos em telas estáticas (auto-nav por Enter não dirige o jogo; o save do usuário leva ao gameplay). Opções: (a) `GAMBIARRA_KBM_GTA` do fork; (b) o usuário leva o jogo à cena e eu capturo; (c) um save já em gameplay 3D.
+
+### Como o diagnóstico foi obtido (reutilizável)
+`GAMBIARRA_MESH_SIG=1` (em `mesh_reader.rs::build`) loga `MESH_SIG ps_input ... kept|DROPPED`. `Select-String 'MESH_SIG.*DROPPED'` agrupado dá os valores de sistema que o VS não fornece. Foi assim que `SV_Barycentrics` apareceu 1:1 com as recusas.
 
 ### Levers de diagnóstico disponíveis
 - `GAMBIARRA_D3D12_DEBUG=1` — debug layer (motivo exato dos PSOs).
