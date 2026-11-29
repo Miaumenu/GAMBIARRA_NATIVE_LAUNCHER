@@ -252,6 +252,10 @@ Outra camada de compatibilidade Xbox Series, em **Rust** (397 `.rs`), com `runti
 
 **Recomendação:** referência de arquitetura, não de código. O ganho é copiar **decisões** — principalmente o modelo de runner plugável, que define como o launcher conversa com o runtime.
 
+### Pacote `vibeflow-port` (28/11/2026, lido localmente)
+
+Não foi clonado para `inspiration/`: veio de um pacote local e só o README foi lido, sem executar binários. É um launcher da via NVIDIA ajustado para placas de 8 GB, com DLSS, perfis `sd`/`sdb`/`x`/`s` e quatro ajustes medidos. A contribuição útil aqui é a **medição** numa RTX 3070 Ti e a explicação de cada ajuste — não o executável, que não tem código-fonte completo e não entra no repositório. Está detalhado no [relatório de hardware](../reports/hardware/rtx3070ti-2026-11-28.md) e na [seção 5 do estudo da via NVIDIA](../reports/hardware/estudo-via-nvidia.html#atualizacao-28-11).
+
 ---
 
 ## 9. Aviso: duas IAs na mesma árvore
@@ -274,5 +278,8 @@ Dois agentes já editaram estes arquivos ao mesmo tempo. O custo foi real: build
 | `docs/fork-ray-tracing.md` | o custo real do ray tracing (~40 ms/frame) e as chaves que o controlam |
 | `docs/debugging-gpu-hangs.md` | diagnóstico de travamento gráfico |
 | `reports/hardware/rx550-2026-11-27.md` | o relatório da máquina de teste |
+| `docs/ATUALIZACAO-28-11.md` | consolidação de tudo o que foi trazido do pacote de 28/11 para 8 GB |
+| `reports/hardware/rtx3070ti-2026-11-28.md` | referência externa em RTX 3070 Ti 8 GB: o que mudou no pacote de 28/11, os quatro ajustes, os perfis, os números e as limitações |
+| `reports/hardware/estudo-via-nvidia.html#atualizacao-28-11` | a seção 5 do estudo da via NVIDIA, com o pacote ajustado para 8 GB explicado ponto por ponto |
 | `reports/archive/.../amd/miaumenu/CHANGES.md` | as duas correções em detalhe e **as hipóteses derrubadas** — leia antes de ressuscitar qualquer teoria |
 | `CONTRIBUTING.md` | como contribuir sem um atropelar o outro |

@@ -43,7 +43,7 @@
   <header>
     <div class="kicker">GambiarraLauncher · estudo comparativo</div>
     <h1>Via NVIDIA: o que funciona nas placas RTX e o que dá para trazer</h1>
-    <p class="meta">Revisão 1 · 28/11/2026 · análise do código-fonte público, sem executar binários</p>
+    <p class="meta">Revisão 2 · 28/11/2026 · análise do código-fonte público e do README de um pacote launcher local; nenhum binário foi executado</p>
     <aside class="authorship"><strong>Trabalho desta IA — Claude.</strong> Escrito a pedido do usuário. Fontes lidas pela API pública do GitHub (metadados, notas de release e arquivos de código); nenhum pacote foi baixado nem executado, e nada do título foi distribuído ou copiado.</aside>
     <div class="callout good"><strong>Resumo executivo.</strong> O AconteseNvidia é um fork do VIctory-NVIDIA, a mesma base de onde o GambiarraLauncher veio, com o mesmo desenho de crates. Ele roda bem porque a GPU RTX executa em hardware o que falta na nossa Radeon RX 550: mesh shaders, ondas de 32 lanes, rasterização conservadora, baricêntricas no pixel shader e 8 GB ou mais de VRAM, além de DLSS e geração de quadros. Esses recursos não se transferem para a nossa placa. O que se transfere é <em>software</em>: a junção de execuções indiretas, o pacote da thread de envio, o preparo de shaders antes de jogar e o pulo de vídeos. A licença é GPL-3.0, compatível com a nossa, e permite portar código com crédito.</div>
   </header>
@@ -55,6 +55,7 @@
       <li><a href="#porque">Por que roda bem em RTX</a></li>
       <li><a href="#componentes">Componentes técnicos</a></li>
       <li><a href="#portar">O que portar, e em que ordem</a></li>
+      <li><a href="#atualizacao-28-11">Atualização 28/11: pacote para 8 GB</a></li>
       <li><a href="#limites">Limites desta análise</a></li>
       <li><a href="#fontes">Fontes</a></li>
     </ul>
@@ -128,23 +129,99 @@
     <p>Todo porte deve citar o arquivo de origem e o autor no comentário do módulo, como os próprios arquivos deles fazem, e passar pela política de assets do projeto (<code>cargo xtask policy</code>).</p>
   </section>
 
+  <section id="atualizacao-28-11">
+    <h2>5. Atualização 28/11: o pacote ajustado para 8 GB</h2>
+    <div class="callout good"><strong>Resumo.</strong> Diferente das seções anteriores, feitas só de código e notas públicas, aqui há uma máquina medida: um launcher de terceiros para placas NVIDIA de 8 GB, com DLSS, quatro ajustes e uma sessão de 30 minutos numa RTX 3070 Ti. É a primeira evidência concreta de que a classe Turing+ chega ao mundo jogável — mas com um executável fork, não com o GambiarraLauncher. Os números e as decisões estão no <a href="rtx3070ti-2026-11-28.md">relatório da RTX 3070 Ti</a>.</div>
+
+    <h3>O que é o pacote, e o que mudou em 28/11</h3>
+    <p>É um fork da via NVIDIA com DLSS, comando <code>play</code>, menu F1 e painel F3, acompanhado de um launcher que já aplica os ajustes medidos. O título não vem dentro: o usuário aponta para o próprio dump, a pasta com <code>game_scarlett_master.exe</code>. O executável foi compilado por terceiros sobre uma base mais nova do que a pública; o código-fonte completo não acompanha, apenas a diferença que escolhe explicitamente a placa dedicada em máquinas com placa integrada e dedicada. O binário não é assinado.</p>
+    <table>
+      <thead><tr><th>Mudança em 28/11</th><th>O que faz</th><th>Efeito declarado</th></tr></thead>
+      <tbody>
+        <tr><td>Patch de constantes ligado (<code>PORT_CONSTANTS=1</code>)</td><td>As constantes do jogo passam a ser lidas no heap da placa, onde ele as escreve, sem copiar um bloco de 185 MB para a placa a cada quadro</td><td>12 a 16 ms a menos de preparo por quadro e cerca de 3 fps em cena pesada</td></tr>
+        <tr><td>Perfil novo <code>sdb</code></td><td>Series S com DLSS Balanced</td><td>Alivia a placa; compila alguns shaders a mais na primeira vez</td></tr>
+        <tr><td>Executável inalterado</td><td>Mesmo binário do pacote anterior</td><td>Quem já rodou o preparo de shaders não precisa repetir</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Como a fonte diz usar</h3>
+    <ol>
+      <li>Extrair a pasta; escrever o caminho do dump na primeira linha de <code>pasta-do-jogo.txt</code>, ou copiar o pacote para dentro da pasta do jogo.</li>
+      <li>Com o jogo fechado, rodar o preparo de shaders <strong>uma vez</strong>: traduz os 25.760 shaders e compila os pipelines conhecidos antes de abrir o jogo. Demora cerca de 40 minutos num i9-10900K; interrompido, continua depois.</li>
+      <li>Rodar o launcher. Na primeira vez ele baixa os arquivos do DLSS da NVIDIA (cerca de 70 MB).</li>
+      <li>Fechar navegador e Discord: o jogo usa de 18 a 23 GB de RAM. Não editar o launcher com o jogo aberto, porque o Windows o relê e abre o jogo de novo ao fechar.</li>
+    </ol>
+
+    <h3>Perfis</h3>
+    <table>
+      <thead><tr><th>Perfil</th><th>O que é</th><th>Para quem</th></tr></thead>
+      <tbody>
+        <tr><td><code>sd</code> (padrão)</td><td>Series S + DLSS Quality</td><td>O mais estável em 8 GB</td></tr>
+        <tr><td><code>sdb</code></td><td>Series S + DLSS Balanced</td><td>Alivia a placa; imagem um pouco mais suave</td></tr>
+        <tr><td><code>x</code></td><td>Series X, cena 1080p ampliada para 1440p, DLSS Quality</td><td>Imagem mais bonita, mas enche a VRAM de 8 GB</td></tr>
+        <tr><td><code>s</code></td><td>Series S sem DLSS</td><td>AMD/Intel; não testado em AMD pela fonte</td></tr>
+      </tbody>
+    </table>
+    <p>Dentro do jogo, F1 abre os ajustes e F3 o painel de estatísticas. A fonte mostra como acrescentar opções ao comando, por exemplo <code>--set VICTORY_AMBIENT=0.8</code>.</p>
+
+    <h3>Os quatro ajustes, e o problema que cada um remove</h3>
+    <table>
+      <thead><tr><th>Ajuste</th><th>Valor</th><th>Sem ele</th><th>Equivalente aqui</th></tr></thead>
+      <tbody>
+        <tr><td>Espera por shaders</td><td>24 ms (padrão: 500 ms)</td><td>Cada quadro parava até meio segundo enquanto houvesse shader compilando: jogo preso em 3 fps</td><td class="maybe">Conceito parecido com o nosso preparo antes de jogar</td></tr>
+        <tr><td>Fila de texturas</td><td>até 93 % da VRAM (padrão: 80 %)</td><td>Quase 1 GB parado e de 15 a 21 mil texturas esperando; objetos pretos ou verdes</td><td class="maybe">Depende do nosso controlador de residência; medir</td></tr>
+        <tr><td>Luz indireta</td><td>1 (padrão: 0,8)</td><td>Chão muito escuro na sombra; melhora pequena</td><td class="yes">Corresponde ao nosso <code>ambient</code></td></tr>
+        <tr><td>Constantes no heap da placa</td><td><code>PORT_CONSTANTS=1</code></td><td>Cópia de 185 MB por quadro, 12 a 16 ms e cerca de 3 fps</td><td class="no">Exige mudança no runtime; não é opção de preset</td></tr>
+      </tbody>
+    </table>
+    <p>A fonte também credita a versão do fork pela imagem melhor e pelo perfil Series X em 8 GB, o preparo prévio pela cena em blocos pretos e brancos ao entrar e ao andar, e o perfil Series S com DLSS pela VRAM estourada no Series X.</p>
+
+    <h3>Números medidos</h3>
+    <p>i9-10900K, 32 GB de RAM, RTX 3070 Ti 8 GB, Windows 11, driver 621.40. Perfil <code>sd</code>, sessão de 30 minutos, medianas do log do próprio fork.</p>
+    <table>
+      <thead><tr><th>Desenhos por quadro</th><th>fps</th><th>Preparo por quadro</th></tr></thead>
+      <tbody>
+        <tr><td>2–4 mil (cena leve)</td><td>18,6</td><td>29 ms</td></tr>
+        <tr><td>4–6 mil</td><td>15,6</td><td>32 ms</td></tr>
+        <tr><td>6–8 mil</td><td>14,3</td><td>34 ms</td></tr>
+        <tr><td>8–10 mil (cidade cheia)</td><td>12,2</td><td>49 ms</td></tr>
+      </tbody>
+    </table>
+    <p>Mediana de 15 fps, pico de 24, nenhuma amostra abaixo de 6, nenhuma queda da placa. A placa ficou em 100 % e foi o limite na maior parte das cenas. Outro testador, com RTX 5090 e processador mais novo, relatou 41 fps com o pacote anterior no perfil <code>sd</code>, sem log anexado. No perfil <code>sdb</code> há só 5 minutos de medida, sem diferença clara nesta placa.</p>
+
+    <h3>Limitações declaradas pela própria fonte</h3>
+    <ul>
+      <li>Primeiros minutos de cada área nova engasgam se o preparo não foi rodado; mesmo com ele, lugares nunca visitados compilam algo na primeira vez.</li>
+      <li>Trocar o driver ou o executável exige rodar o preparo de shaders de novo.</li>
+      <li>Objetos verdes ou sem textura por segundos, mais no perfil <code>x</code>: VRAM de 8 GB cheia.</li>
+      <li>Ray tracing desligado: a opção do menu existe, mas a imagem vira blocos e o fps cai pela metade.</li>
+      <li>Geração de quadros por DLSS só em RTX 40 ou mais novas; o launcher deixa desligada.</li>
+      <li>O jogo às vezes não fecha pelo X da janela; travadas longas depois de minutos indicam RAM acabando.</li>
+      <li>O autor do executável relatou uma sessão com <code>DXGI_ERROR_DEVICE_REMOVED</code>; a fonte não reproduciu em cerca de três horas e classifica o build como experimental.</li>
+    </ul>
+
+    <div class="callout caution"><strong>O que muda para nós.</strong> Isto não é medição do GambiarraLauncher: não vem com capacidades consultadas pelo D3D12, nem com os logs do projeto, e usa outro executável. Portanto não vira preset nem FPS nosso. Confirma, isso sim, que a classe Turing+ atende ao título e reforça a prioridade 1 da seção anterior (juntar execuções indiretas) e o preparo de shaders. Para transformar em resultado nosso faltam <code>d3d12-capabilities.exe</code>, <code>gambiarra-cli.exe translate --list</code> e uma sessão com os nossos logs, como no <a href="rtx3070ti-2026-11-28.md">relatório completo</a>.</div>
+  </section>
+
   <section id="limites">
-    <h2>5. Limites desta análise</h2>
+    <h2>6. Limites desta análise</h2>
     <ul>
       <li>A análise foi de código e notas de release. Nenhum binário deles foi executado, então números de desempenho deles são os que eles declaram, não medidos aqui.</li>
       <li>"Roda bem" se refere a placas RTX. Não há medição pública da via NVIDIA em placas de 2 GB.</li>
       <li>O fork AMD citado (Belobug) está indisponível; não foi possível verificar o relato de que "no AMD funciona para algumas pessoas".</li>
       <li>Código de interposição e de envio depende do desenho interno de cada fork; portar exige adaptar aos nossos nomes e ao nosso estado (por exemplo, <code>draw.rs</code>, <code>list.rs</code>, <code>queue.rs</code>).</li>
+      <li>Os números da seção 5 vêm do README de um pacote local lido sem executar o binário: são uma única máquina, uma única sessão longa e nenhuma amostragem cega. Não substituem uma medição do nosso runtime.</li>
     </ul>
   </section>
 
   <section id="fontes">
-    <h2>6. Fontes</h2>
+    <h2>7. Fontes</h2>
     <ul>
       <li><a href="https://github.com/Rafa23xz/AconteseNvidia/releases">Rafa23xz/AconteseNvidia — Releases</a> (v0.2.0 a v0.2.4) e branch <code>acontese-nvidia</code>.</li>
       <li><a href="https://github.com/trustno1-coder/VIctory-NVIDIA">trustno1-coder/VIctory-NVIDIA</a> — descrição do upstream.</li>
       <li><a href="https://github.com/CuteBooty/victory-8gb">CuteBooty/victory-8gb</a> — fork para 8 GB e Series S.</li>
       <li>Arquivos lidos: <code>crates/victory-gpu/src/indirect/merge.rs</code>, <code>crates/victory-gpu/src/streamline/fsr.rs</code>, <code>crates/victory-gpu/src/host/two_queues.rs</code>, <code>crates/victory-pipeline/src/cache.rs</code>, <code>crates/victory-hle/src/modules/fidelityfx.rs</code>, <code>crates/victory-hle/src/modules/bink.rs</code>, <code>README.md</code>, <code>LICENSE</code>.</li>
+      <li>Seção 5: README do pacote <code>vibeflow-port</code> (28/11/2026), lido localmente, sem binários nem dados do título no repositório. Detalhamento em <a href="rtx3070ti-2026-11-28.md">relatório de hardware</a>.</li>
     </ul>
   </section>
   <footer>Estudo principal: <a href="estudo-via-amd-rx550.html">Via AMD (RX 550)</a> · Histórico: <a href="archive/estudos-tecnicos-gambiarra.html">Estudos técnicos (arquivado)</a>.</footer>
