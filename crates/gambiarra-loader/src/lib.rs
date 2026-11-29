@@ -36,6 +36,8 @@ mod threads;
 #[cfg(windows)]
 mod thunks;
 #[cfg(windows)]
+pub mod title_patch;
+#[cfg(windows)]
 mod tls;
 #[cfg(windows)]
 mod windows;
