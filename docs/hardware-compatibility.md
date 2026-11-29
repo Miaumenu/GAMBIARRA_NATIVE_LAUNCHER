@@ -20,6 +20,7 @@ O projeto usa D3D12 no host. A inicialização deve consultar o adaptador e o dr
 | Radeon RX 550, GCN 4, 2 GB | Mesh shader ausente; Shader Model 6.5; wave lanes 64/64 | Parcial: apresenta arte de carregamento, não inicia renderização do mundo | [Relatório RX 550](../reports/hardware/rx550-2026-11-27.md) |
 | WARP | Adaptador de software; capacidades abaixo dos requisitos do mundo | Não é uma validação de GPU física nem de desempenho | [Relatório RX 550](../reports/hardware/rx550-2026-11-27.md) |
 | Radeon RX 7900 XTX | Relato externo de execução; sem reprodução neste checkout | Não verificado pela equipe | Referenciado no histórico do README técnico |
+| RX 7600, 8 GB, Ryzen 5 5500, 16 GB | Não consultadas | Hardware do autor, **sem relatório nem medição própria**: nenhum FPS ou estágio atribuído | [Levantamento RX 7600](../reports/hardware/rx7600-levantamento-2026-11-28.md) · [Melhorias RX 7600](RX7600-MELHORIAS.md) |
 
 ## Antes de adicionar um resultado
 

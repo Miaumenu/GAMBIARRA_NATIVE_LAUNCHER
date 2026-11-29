@@ -274,5 +274,7 @@ Dois agentes já editaram estes arquivos ao mesmo tempo. O custo foi real: build
 | `docs/fork-ray-tracing.md` | o custo real do ray tracing (~40 ms/frame) e as chaves que o controlam |
 | `docs/debugging-gpu-hangs.md` | diagnóstico de travamento gráfico |
 | `reports/hardware/rx550-2026-11-27.md` | o relatório da máquina de teste |
+| `docs/RX7600-MELHORIAS.md` | melhorias aplicáveis à RX 7600 do autor: RDNA3, 8 GB, Ryzen 5 5500 e 16 GB |
+| `reports/hardware/rx7600-levantamento-2026-11-28.md` | levantamento da RX 7600 sem medição própria e o que falta para virar relatório |
 | `reports/archive/.../amd/miaumenu/CHANGES.md` | as duas correções em detalhe e **as hipóteses derrubadas** — leia antes de ressuscitar qualquer teoria |
 | `CONTRIBUTING.md` | como contribuir sem um atropelar o outro |
