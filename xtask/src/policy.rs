@@ -16,7 +16,7 @@ const MAX_ENCODED_RUN: usize = 512;
 
 const ALLOWED_EXTENSIONS: &[&str] = &[
     "rs", "toml", "md", "txt", "lock", "yml", "yaml", "json", "hlsl", "hlsli", "ps1", "cmd", "sh",
-    "py", "patch", "cpp", "h", "hpp",
+    "py", "patch", "cpp", "h", "hpp", "html",
 ];
 const ALLOWED_NAMES: &[&str] = &[
     ".gitignore",
@@ -31,10 +31,20 @@ const ALLOWED_NAMES: &[&str] = &[
 ];
 
 /// Paths explicitly exempted, with a reason. Keep this empty if at all possible.
-const EXCEPTIONS: &[(&str, &str)] = &[(
-    "crates/gambiarra-formats/src/bcpack-tables.bin",
-    "the BCPack format's constant tables: nothing decodes without them and they cannot be derived (owner's decision, 2026-11-23; docs/asset-policy.md)",
-)];
+const EXCEPTIONS: &[(&str, &str)] = &[
+    (
+        "crates/gambiarra-formats/src/bcpack-tables.bin",
+        "the BCPack format's constant tables: nothing decodes without them and they cannot be derived (owner's decision, 2026-11-23; docs/asset-policy.md)",
+    ),
+    (
+        "shaders/lightprobe/lightprobe_exposure.cso",
+        "our own compiled output of shaders/lightprobe/lightprobe.hlsl (already in this repo), published so others can use the diagnostic probe without compiling it themselves (owner's decision, 2026-11-28)",
+    ),
+    (
+        "shaders/lightprobe/lightprobe_lux.cso",
+        "our own compiled output of shaders/lightprobe/lightprobe.hlsl (already in this repo), published so others can use the diagnostic probe without compiling it themselves (owner's decision, 2026-11-28)",
+    ),
+];
 
 /// Signatures of formats that must never be committed.
 const FORBIDDEN_MAGIC: &[(&[u8], &str)] = &[
