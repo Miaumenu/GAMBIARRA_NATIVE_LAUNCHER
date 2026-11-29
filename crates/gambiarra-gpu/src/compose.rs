@@ -27,7 +27,16 @@ V vs(uint id : SV_VertexID) {
 float4 ps(V v) : SV_Target {
     float4 s = scene.SampleLevel(smooth_, v.uv, 0);
     float4 o = over.SampleLevel(smooth_, v.uv, 0);
-    return float4(saturate(o.rgb + s.rgb * (1 - saturate(o.a))), 1);
+    // NaN/Inf guard: GCN/RX 550 shading can leave non-finite lanes that the
+    // tonemap/present turn into rainbow speckle. Flush them to 0.
+    bool bad = any(!isfinite(s)) || any(!isfinite(o));
+    s = isfinite(s) ? s : float4(0, 0, 0, 0);
+    o = isfinite(o) ? o : float4(0, 0, 0, 0);
+    float3 col = saturate(o.rgb + s.rgb * (1 - saturate(o.a)));
+#ifdef MARK
+    if (bad) col = float3(0, 1, 0);
+#endif
+    return float4(col, 1);
 }
 "#;
 
@@ -43,13 +52,20 @@ unsafe impl Send for Composer {}
 unsafe impl Sync for Composer {}
 
 fn compile(entry: PCSTR, target: PCSTR) -> windows::core::Result<ID3DBlob> {
+    // `GAMBIARRA_COMPOSE_MARK`: paint pixels whose scene/overlay plane was
+    // non-finite bright green, to see how much of the speckle is NaN/Inf.
+    let src = if std::env::var_os("GAMBIARRA_COMPOSE_MARK").is_some() {
+        format!("#define MARK 1\n{SOURCE}")
+    } else {
+        SOURCE.to_string()
+    };
     let mut code: Option<ID3DBlob> = None;
     // SAFETY: the source and names live through the call; the out pointer is
     // ours.
     unsafe {
         D3DCompile(
-            SOURCE.as_ptr().cast(),
-            SOURCE.len(),
+            src.as_ptr().cast(),
+            src.len(),
             s!("compose"),
             None,
             None,

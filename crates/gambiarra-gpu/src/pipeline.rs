@@ -624,6 +624,29 @@ pub(crate) fn host_pipeline<'a>(this: This) -> Option<&'a host::HostPipeline> {
     make::ready(&pipeline(this).host)
 }
 
+/// A short label of the pass a pipeline runs — `stage:hash:programname` of
+/// its pixel (else compute, else first) shader — for the target stats/dump.
+#[cfg(all(windows, feature = "diagnostics"))]
+pub(crate) fn pass_label(this: This) -> String {
+    if this.is_null() {
+        return String::new();
+    }
+    let p = pipeline(this);
+    let pick = p
+        .shaders
+        .iter()
+        .find(|s| s.stage == "pixel")
+        .or_else(|| p.shaders.iter().find(|s| s.stage == "compute"))
+        .or_else(|| p.shaders.first());
+    match pick {
+        Some(s) => {
+            let prog = crate::neutral::program_name(&s.container).unwrap_or_default();
+            format!("{}:{}:{}", s.stage, s.hash, prog)
+        }
+        None => String::new(),
+    }
+}
+
 /// Host pipelines queued and not made yet.
 #[cfg(windows)]
 pub(crate) fn making() -> u64 {

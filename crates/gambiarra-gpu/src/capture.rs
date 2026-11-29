@@ -575,6 +575,20 @@ fn dump_one(
             };
             tracing::info!(?resource, depths = ?most(depths), top_bytes = ?most(tops), "24-bit depth plane values (value, texels)");
         }
+        if stats_on() {
+            target_stats(
+                f.Format.0 as u32,
+                f.Width as usize,
+                f.Height as usize,
+                pitch,
+                rows,
+                frame,
+                i,
+                resource,
+                d.Width,
+                u64::from(d.Height),
+            );
+        }
         if let Some(rgba) = to_rgba(
             f.Format.0 as u32,
             f.Width as usize,
@@ -592,6 +606,242 @@ fn dump_one(
         }
         buffer.Unmap(0, None);
     }
+}
+
+/// The pass that last wrote each target (its resource address → a label), and
+/// a per-pipeline cache of labels, for `GAMBIARRA_TARGET_STATS`/dump.
+static TARGET_LABEL: std::sync::Mutex<std::collections::BTreeMap<usize, String>> =
+    std::sync::Mutex::new(std::collections::BTreeMap::new());
+static LABEL_CACHE: std::sync::Mutex<std::collections::BTreeMap<usize, String>> =
+    std::sync::Mutex::new(std::collections::BTreeMap::new());
+
+/// Records that the pass `pipeline` is writing the target `resource` (last
+/// writer wins), so the stats/dump can name which pass produced a target's
+/// garbage. Cheap no-op unless a capture is on.
+#[cfg(all(windows, feature = "diagnostics"))]
+pub(crate) fn note_target_label(resource: crate::object::This, pipeline: crate::object::This) {
+    if resource.is_null() || pipeline.is_null() || (!dump_on() && !stats_on()) {
+        return;
+    }
+    let pk = pipeline as usize;
+    let label = {
+        let mut cache = LABEL_CACHE.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(l) = cache.get(&pk) {
+            l.clone()
+        } else {
+            let l = crate::pipeline::pass_label(pipeline);
+            cache.insert(pk, l.clone());
+            l
+        }
+    };
+    if !label.is_empty() {
+        TARGET_LABEL
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(resource as usize, label);
+    }
+}
+
+/// The label recorded for a target's resource, if any.
+fn target_label(resource: crate::object::This) -> String {
+    TARGET_LABEL
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(&(resource as usize))
+        .cloned()
+        .unwrap_or_default()
+}
+
+/// `GAMBIARRA_TARGET_STATS=1` (alongside the target dump): a per-channel
+/// numeric profile of every readback target, appended to
+/// `stats-frame-<n>.csv` — min/max/mean and counts of NaN, Inf, negative,
+/// zero and saturated, plus the fraction of high-chroma ("speckle") pixels.
+/// One run then shows which target first holds the garbage, and of what kind,
+/// instead of eyeballing dozens of PNGs.
+fn stats_on() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| folder().is_some() && crate::switch::on("GAMBIARRA_TARGET_STATS"))
+}
+
+/// A half-float (IEEE 754 binary16) as `f32`, keeping NaN and Inf.
+fn half_to_f32(h: u16) -> f32 {
+    let sign = if h & 0x8000 != 0 { -1.0 } else { 1.0 };
+    let exp = (h >> 10) & 0x1f;
+    let mant = f32::from(h & 0x3ff);
+    match exp {
+        0 => sign * mant * 2f32.powi(-24),
+        0x1f if mant == 0.0 => sign * f32::INFINITY,
+        0x1f => f32::NAN,
+        _ => sign * (1.0 + mant / 1024.0) * 2f32.powi(i32::from(exp) - 15),
+    }
+}
+
+/// Bytes per pixel of a DXGI format we profile (None: not profiled).
+fn fmt_bpp(fmt: u32) -> Option<usize> {
+    Some(match fmt {
+        2 => 16,
+        10 => 8,
+        24 | 26 | 28 | 29 | 34 | 41 | 87 | 91 => 4,
+        54 => 2,
+        _ => return None,
+    })
+}
+
+/// Whether a format holds floats (so NaN/Inf are meaningful).
+fn fmt_float(fmt: u32) -> bool {
+    matches!(fmt, 2 | 10 | 26 | 34 | 41 | 54)
+}
+
+/// The channel values of the pixel in the first [`fmt_bpp`] bytes of `px`,
+/// on a 0..1 scale for UNORM and raw for FLOAT (RGBA order).
+fn fmt_channels(fmt: u32, px: &[u8]) -> Vec<f32> {
+    let f32le = |o: usize| f32::from_le_bytes([px[o], px[o + 1], px[o + 2], px[o + 3]]);
+    let half = |o: usize| half_to_f32(u16::from_le_bytes([px[o], px[o + 1]]));
+    let mini = |bits: u32, eb: u32, mb: u32| -> f32 {
+        let e = (bits >> mb) & ((1u32 << eb) - 1);
+        let m = f32::from((bits & ((1u32 << mb) - 1)) as u16);
+        let md = 2f32.powi(mb as i32);
+        if e == 0 {
+            m / md * 2f32.powi(-14)
+        } else if e == (1u32 << eb) - 1 {
+            if m == 0.0 { f32::INFINITY } else { f32::NAN }
+        } else {
+            (1.0 + m / md) * 2f32.powi(e as i32 - 15)
+        }
+    };
+    match fmt {
+        2 => vec![f32le(0), f32le(4), f32le(8), f32le(12)],
+        10 => vec![half(0), half(2), half(4), half(6)],
+        34 => vec![half(0), half(2)],
+        54 => vec![half(0)],
+        41 => vec![f32le(0)],
+        26 => {
+            let w = u32::from_le_bytes([px[0], px[1], px[2], px[3]]);
+            vec![mini(w & 0x7ff, 5, 6), mini((w >> 11) & 0x7ff, 5, 6), mini((w >> 22) & 0x3ff, 5, 5)]
+        }
+        24 => {
+            let w = u32::from_le_bytes([px[0], px[1], px[2], px[3]]);
+            vec![
+                (w & 0x3ff) as f32 / 1023.0,
+                ((w >> 10) & 0x3ff) as f32 / 1023.0,
+                ((w >> 20) & 0x3ff) as f32 / 1023.0,
+                ((w >> 30) & 0x3) as f32 / 3.0,
+            ]
+        }
+        28 | 29 => vec![f32::from(px[0]) / 255.0, f32::from(px[1]) / 255.0, f32::from(px[2]) / 255.0, f32::from(px[3]) / 255.0],
+        87 | 91 => vec![f32::from(px[2]) / 255.0, f32::from(px[1]) / 255.0, f32::from(px[0]) / 255.0, f32::from(px[3]) / 255.0],
+        _ => Vec::new(),
+    }
+}
+
+/// Appends one CSV row for a readback target to `stats-frame-<n>.csv`.
+#[allow(clippy::too_many_arguments)]
+fn target_stats(
+    fmt: u32,
+    width: usize,
+    height: usize,
+    pitch: usize,
+    rows: &[u8],
+    frame: u64,
+    i: usize,
+    resource: crate::object::This,
+    dw: u64,
+    dh: u64,
+) {
+    let pass = target_label(resource).replace(',', ";");
+    let Some(bpp) = fmt_bpp(fmt) else {
+        let mut row = format!("{frame},{i},{resource:?},{dw},{dh},f{fmt},0,0,0");
+        for _ in 0..4 {
+            row.push_str(",,,,,,,,");
+        }
+        row.push_str(&format!(",,{pass}"));
+        append_stats_row(frame, &row);
+        return;
+    };
+    let float = fmt_float(fmt);
+    let (mut mn, mut mx, mut sum) = ([f32::INFINITY; 4], [f32::NEG_INFINITY; 4], [0f64; 4]);
+    let (mut nan, mut inf, mut neg, mut zero, mut sat) = ([0u64; 4], [0u64; 4], [0u64; 4], [0u64; 4], [0u64; 4]);
+    let (mut extreme, mut total, mut nch) = (0u64, 0u64, 0usize);
+    for y in 0..height {
+        let base = y * pitch;
+        for x in 0..width {
+            let at = base + x * bpp;
+            if at + bpp > rows.len() {
+                continue;
+            }
+            let ch = fmt_channels(fmt, &rows[at..at + bpp]);
+            if ch.is_empty() {
+                return;
+            }
+            nch = ch.len();
+            let (mut pmn, mut pmx, mut bad) = (f32::INFINITY, f32::NEG_INFINITY, false);
+            for (c, &v) in ch.iter().enumerate() {
+                if v.is_nan() {
+                    nan[c] += 1;
+                    bad = true;
+                    continue;
+                }
+                if v.is_infinite() {
+                    inf[c] += 1;
+                    bad = true;
+                }
+                if v < 0.0 {
+                    neg[c] += 1;
+                }
+                if v == 0.0 {
+                    zero[c] += 1;
+                }
+                if if float { v.abs() >= 1e4 } else { v >= 0.999 } {
+                    sat[c] += 1;
+                }
+                mn[c] = mn[c].min(v);
+                mx[c] = mx[c].max(v);
+                sum[c] += f64::from(v);
+                if c < 3 {
+                    pmn = pmn.min(v);
+                    pmx = pmx.max(v);
+                }
+            }
+            if bad || (!float && pmx - pmn > 0.6) {
+                extreme += 1;
+            }
+            total += 1;
+        }
+    }
+    let t = total.max(1) as f64;
+    let mut row = format!("{frame},{i},{resource:?},{dw},{dh},f{fmt},{bpp},{nch},{total}");
+    for c in 0..4 {
+        if c < nch {
+            let lo = if mn[c].is_finite() { mn[c] } else { 0.0 };
+            let hi = if mx[c].is_finite() { mx[c] } else { 0.0 };
+            row.push_str(&format!(",{:.3},{:.3},{:.3},{},{},{},{},{}", lo, hi, sum[c] / t, nan[c], inf[c], neg[c], zero[c], sat[c]));
+        } else {
+            row.push_str(",,,,,,,,");
+        }
+    }
+    row.push_str(&format!(",{:.3}", extreme as f64 / t));
+    row.push_str(&format!(",{pass}"));
+    append_stats_row(frame, &row);
+}
+
+/// Appends `row` to `stats-frame-<frame>.csv`, writing the header first.
+fn append_stats_row(frame: u64, row: &str) {
+    use std::io::Write as _;
+    let Some(dir) = folder() else { return };
+    let path = dir.join(format!("stats-frame-{frame}.csv"));
+    let header = !path.exists();
+    let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&path) else {
+        return;
+    };
+    if header {
+        let mut h = String::from("frame,idx,resource,dw,dh,format,bpp,nch,total");
+        for c in 0..4 {
+            h.push_str(&format!(",c{c}_min,c{c}_max,c{c}_mean,c{c}_nan,c{c}_inf,c{c}_neg,c{c}_zero,c{c}_sat"));
+        }
+        h.push_str(",extreme_frac,pass");
+        let _ = writeln!(f, "{h}");
+    }
+    let _ = writeln!(f, "{row}");
 }
 
 /// Logs which values a stencil plane read back by [`read_back_of`] holds

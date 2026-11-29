@@ -50,6 +50,55 @@ pub fn unimplemented_call_count() -> u64 {
     UNIMPLEMENTED_CALLS.load(Ordering::Relaxed)
 }
 
+/// Every emitted import stub's site, for the hot-import profiler.
+static SITES: std::sync::Mutex<Vec<&'static ImportSite>> = std::sync::Mutex::new(Vec::new());
+
+/// Registers `site` for the hot-import profiler and, with `GAMBIARRA_HOT_IMPORTS`
+/// set, starts a thread that every 2 s logs the most-called unimplemented
+/// imports and their call RATE — so whatever the title spins on during the
+/// grey loading screen stands out as the gate it is waiting for.
+fn register_site(site: &'static ImportSite) {
+    SITES.lock().unwrap_or_else(|e| e.into_inner()).push(site);
+    if std::env::var_os("GAMBIARRA_HOT_IMPORTS").is_none() {
+        return;
+    }
+    static STARTED: std::sync::OnceLock<()> = std::sync::OnceLock::new();
+    STARTED.get_or_init(|| {
+        std::thread::spawn(|| {
+            let mut prev: std::collections::HashMap<usize, u64> = std::collections::HashMap::new();
+            loop {
+                std::thread::sleep(std::time::Duration::from_secs(2));
+                let snapshot: Vec<(usize, String, u64)> = {
+                    let sites = SITES.lock().unwrap_or_else(|e| e.into_inner());
+                    sites
+                        .iter()
+                        .map(|s| {
+                            let key = *s as *const ImportSite as usize;
+                            (key, format!("{}!{}", s.dll, s.symbol), s.calls.load(Ordering::Relaxed))
+                        })
+                        .collect()
+                };
+                let mut rows: Vec<(String, u64, u64)> = snapshot
+                    .iter()
+                    .map(|(key, name, c)| (name.clone(), *c, c.saturating_sub(*prev.get(key).unwrap_or(&0))))
+                    .filter(|r| r.1 > 0)
+                    .collect();
+                for (key, _, c) in &snapshot {
+                    prev.insert(*key, *c);
+                }
+                rows.sort_by_key(|r| std::cmp::Reverse(r.2));
+                let rate: u64 = rows.iter().map(|r| r.2).sum();
+                let top: Vec<String> = rows
+                    .iter()
+                    .take(15)
+                    .map(|r| format!("{} tot{}(+{})", r.0, r.1, r.2))
+                    .collect();
+                tracing::info!(rate_2s = rate, "HOT_IMPORTS: {}", top.join(" | "));
+            }
+        });
+    });
+}
+
 extern "system" fn unimplemented_import(site: &'static ImportSite) -> u64 {
     UNIMPLEMENTED_CALLS.fetch_add(1, Ordering::Relaxed);
     let previous = site.calls.fetch_add(1, Ordering::Relaxed);
@@ -111,6 +160,7 @@ impl ThunkBlock {
 
     /// Emits a stub for `site` and returns its address.
     pub(crate) fn emit(&mut self, site: &'static ImportSite) -> Result<usize> {
+        register_site(site);
         if self.used + THUNK_SIZE > self.len {
             bail!("import stub block is full");
         }

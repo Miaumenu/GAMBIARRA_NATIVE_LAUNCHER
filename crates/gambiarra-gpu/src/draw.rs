@@ -162,6 +162,11 @@ thread_local! {
     /// milliseconds and the bytes that run may take, in place of the
     /// pass's own per frame.
     static PASS_BUDGET: std::cell::Cell<Option<(u64, u64, bool)>> = const { std::cell::Cell::new(None) };
+    /// While `State::bind` walks a stage's tables (`State::tables` ->
+    /// `readable`): the title pipeline being bound, so a UAV target noted
+    /// there (`GAMBIARRA_TARGET_STATS`/dump) can be labelled with the pass
+    /// that writes it (`capture::note_target_label`).
+    static CURRENT_PIPELINE: std::cell::Cell<This> = const { std::cell::Cell::new(std::ptr::null()) };
 }
 
 /// The milliseconds of every frame the pass that uploads textures picked
@@ -1275,6 +1280,8 @@ impl State {
             self.targets.push(record.resource as usize);
             #[cfg(feature = "diagnostics")]
             crate::capture::note_target(record.resource);
+            #[cfg(all(windows, feature = "diagnostics"))]
+            crate::capture::note_target_label(record.resource, self.pipeline as This);
             views.push((Some(texture), record.desc()));
             keys.push((texture.as_raw() as usize, record.key()));
         }
@@ -1777,6 +1784,8 @@ impl State {
             // The title may release the pipeline before it submits the list.
             list.bind_pipeline(&p.name, &p.pso, &p.root);
         }
+        #[cfg(feature = "diagnostics")]
+        CURRENT_PIPELINE.set(self.pipeline as This);
         for stage in &p.stages {
             let t = stage.translated();
             STORES.set(t.stores);
@@ -5632,7 +5641,11 @@ fn readable(list: &HostList, kind: ResourceType, view: &View) {
         }
         (View::Unordered(resource, _, _), ResourceType::Uav) => {
             #[cfg(feature = "diagnostics")]
-            crate::capture::note_target(*resource as This);
+            {
+                crate::capture::note_target(*resource as This);
+                #[cfg(windows)]
+                crate::capture::note_target_label(*resource as This, CURRENT_PIPELINE.get());
+            }
             // Some compute-written textures are also read by the title CPU.
             list.texture_written(*resource as This);
             // Unordered access to a depth texture is its colour twin's.

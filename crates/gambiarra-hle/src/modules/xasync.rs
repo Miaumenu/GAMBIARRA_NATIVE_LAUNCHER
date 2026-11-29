@@ -495,6 +495,11 @@ struct Call {
     provider: Provider,
     context: usize,
     identity: usize,
+    /// The title's name for this async operation (its `identityName`), for the
+    /// `GAMBIARRA_PENDING_ASYNC` stall probe.
+    name: String,
+    /// When the call began, to report its age while still in flight.
+    started: std::time::Instant,
     done: Mutex<bool>,
     finished: Condvar,
 }
@@ -559,11 +564,55 @@ fn release(block: *mut AsyncBlock) {
     }
 }
 
+/// `GAMBIARRA_PENDING_ASYNC=1`: every 2 s, logs the async calls still in flight
+/// (their title names and age). During the grey loading stall, an async op that
+/// never completes is the gate the title is waiting on — it shows up by name.
+fn maybe_watch_pending() {
+    if std::env::var_os("GAMBIARRA_PENDING_ASYNC").is_none() {
+        return;
+    }
+    static STARTED: std::sync::OnceLock<()> = std::sync::OnceLock::new();
+    STARTED.get_or_init(|| {
+        std::thread::spawn(|| {
+            loop {
+                std::thread::sleep(std::time::Duration::from_secs(2));
+                let mut rows: Vec<(String, u64, u64)> = {
+                    let calls = lock(&CALLS);
+                    let mut m: std::collections::BTreeMap<String, (u64, u64)> =
+                        std::collections::BTreeMap::new();
+                    for c in calls.values() {
+                        let age = c.started.elapsed().as_secs();
+                        let key = if c.name.is_empty() {
+                            format!("id=0x{:x}", c.identity)
+                        } else {
+                            c.name.clone()
+                        };
+                        let e = m.entry(key).or_default();
+                        e.0 += 1;
+                        e.1 = e.1.max(age);
+                    }
+                    m.into_iter().map(|(k, (n, age))| (k, n, age)).collect()
+                };
+                if rows.is_empty() {
+                    tracing::info!("PENDING_ASYNC: none in flight");
+                } else {
+                    rows.sort_by_key(|r| std::cmp::Reverse(r.2));
+                    let top: Vec<String> = rows
+                        .iter()
+                        .map(|r| format!("{} x{} oldest={}s", r.0, r.1, r.2))
+                        .collect();
+                    tracing::info!("PENDING_ASYNC in flight: {}", top.join(" | "));
+                }
+            }
+        });
+    });
+}
+
 pub fn XAsyncBegin(
     block: *mut AsyncBlock,
     context: *mut c_void,
     identity: *const c_void,
-    _identity_name: *const u8,
+    identity_name: *const u8,
     provider: Option<Provider>,
 ) -> HRESULT {
     let Some(provider) = provider else {
@@ -589,14 +638,25 @@ pub fn XAsyncBegin(
     let (status, size) = words(block);
     status.store(E_PENDING as u32 as usize, Ordering::Release);
     size.store(0, Ordering::Release);
+    let name = if identity_name.is_null() {
+        String::new()
+    } else {
+        // SAFETY: the title passes a null-terminated identity name.
+        unsafe { std::ffi::CStr::from_ptr(identity_name.cast()) }
+            .to_string_lossy()
+            .into_owned()
+    };
     let call = Arc::new(Call {
         provider,
         context: context as usize,
         identity: identity as usize,
+        name,
+        started: std::time::Instant::now(),
         done: Mutex::new(false),
         finished: Condvar::new(),
     });
     lock(&CALLS).insert(block as usize, call.clone());
+    maybe_watch_pending();
     // A failed begin fails the call, so the completion routine still runs.
     let hr = call.provider(OP_BEGIN, block, 0, std::ptr::null_mut());
     if hr < 0 {
