@@ -81,6 +81,30 @@ fn left_out(shaders: &[Arc<Shader>]) -> Option<&'static str> {
     if skip_activate && named(shaders, b"CS_ScreenProbes_ActivateRays") {
         return Some("ray activation shader without BVH, left out");
     }
+    static SKIP_RAY_GEN: OnceLock<bool> = OnceLock::new();
+    let skip_ray_gen = *SKIP_RAY_GEN.get_or_init(|| {
+        let builder = std::env::var_os("GAMBIARRA_BVH_BUILDER").is_some_and(|v| v == "1");
+        if builder {
+            return false;
+        }
+        // Without BVH, the ray-generation/binning stage (which runs BEFORE
+        // the builder and the resolve above) still dispatches and reads the
+        // BVH's never-written output as its own input: measured ~100% NaN/Inf
+        // in its targets (GAMBIARRA_TARGET_STATS, 29/11), which then shows up
+        // as speckle wherever the title composites that data in. Left out
+        // unless GAMBIARRA_RAY_GEN=1.
+        std::env::var_os("GAMBIARRA_RAY_GEN").is_none_or(|v| v == "0")
+    });
+    if skip_ray_gen
+        && (named(shaders, b"CS_GenerateRayCoords")
+            || named(shaders, b"CS_RayBudgeting")
+            || named(shaders, b"CS_RaytraceVBuffer")
+            || named(shaders, b"CS_DownsampleFarDistanceTargetDepth")
+            || named(shaders, b"CS_RayPrePass")
+            || named(shaders, b"CS_DeferredFallbacks"))
+    {
+        return Some("ray generation/binning/SSR-fallback shader without BVH, left out");
+    }
     None
 }
 
