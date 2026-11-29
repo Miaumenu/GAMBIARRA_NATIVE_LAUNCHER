@@ -1,0 +1,9 @@
+timestamp_utc,task,run,scenario,elapsed_seconds,counter,value,unit,status,notes
+2026-11-29T20:57:27Z,T-01,spot-002,no-game-idle,0,"Memory Pages Input/sec",0,pages/s,isolated_sample,"PerfMon single sample; no game; no frame-time correlation"
+2026-11-29T20:57:27Z,T-01,spot-002,no-game-idle,0,"Paging File(_Total) % Usage",7.67064094543457,percent,isolated_sample,"PerfMon single sample; no game; no frame-time correlation"
+2026-11-29T21:08:49Z,T-03,probe-001,desktop-idle,0,Adapter 0 dedicated VRAM,2027,MiB,measured,"d3d12-capabilities.cpp; Radeon RX550/550 Series"
+2026-11-29T21:08:49Z,T-03,probe-001,desktop-idle,0,Adapter 0 MeshShaderTier,NOT_SUPPORTED,,measured,"D3D12 feature query; Radeon RX550/550 Series"
+2026-11-29T21:08:49Z,T-03,probe-001,desktop-idle,0,Adapter 0 HighestShaderModel,6.5,,measured,"D3D12 feature query; Radeon RX550/550 Series"
+2026-11-29T21:08:49Z,T-03,probe-001,desktop-idle,0,Adapter 1 dedicated VRAM,2027,MiB,measured,"d3d12-capabilities.cpp; Radeon RX550/550 Series"
+2026-11-29T21:08:49Z,T-03,probe-001,desktop-idle,0,Adapter 1 MeshShaderTier,NOT_SUPPORTED,,measured,"D3D12 feature query; Radeon RX550/550 Series"
+2026-11-29T21:08:49Z,T-03,probe-001,desktop-idle,0,Adapter 1 HighestShaderModel,6.5,,measured,"D3D12 feature query; Radeon RX550/550 Series"
