@@ -4821,6 +4821,16 @@ impl State {
             };
             self.drew(crate::pipeline::host_pipeline(self.pipeline as This));
             DRAWN.fetch_add(1, Ordering::Relaxed);
+            // A render target's bind (`set_targets`) only fires when the
+            // title's set of targets actually changes; many draws in a row
+            // can share one bind. Label every bound target again here, at
+            // the draw that actually writes it, so `GAMBIARRA_TARGET_STATS`
+            // attributes garbage to the shader that wrote it last, not to
+            // whichever pipeline happened to be bound first.
+            #[cfg(all(windows, feature = "diagnostics"))]
+            for &target in &self.targets {
+                crate::capture::note_target_label(target as This, self.pipeline as This);
+            }
             #[cfg(all(windows, feature = "diagnostics"))]
             if crate::lightprobe::on()
                 && let Some(p) = crate::pipeline::host_pipeline(self.pipeline as This)
@@ -4939,6 +4949,16 @@ impl State {
             };
             self.drew(crate::pipeline::host_pipeline(self.pipeline as This));
             DRAWN.fetch_add(1, Ordering::Relaxed);
+            // A render target's bind (`set_targets`) only fires when the
+            // title's set of targets actually changes; many draws in a row
+            // can share one bind. Label every bound target again here, at
+            // the draw that actually writes it, so `GAMBIARRA_TARGET_STATS`
+            // attributes garbage to the shader that wrote it last, not to
+            // whichever pipeline happened to be bound first.
+            #[cfg(all(windows, feature = "diagnostics"))]
+            for &target in &self.targets {
+                crate::capture::note_target_label(target as This, self.pipeline as This);
+            }
             #[cfg(all(windows, feature = "diagnostics"))]
             if crate::lightprobe::on()
                 && let Some(p) = crate::pipeline::host_pipeline(self.pipeline as This)

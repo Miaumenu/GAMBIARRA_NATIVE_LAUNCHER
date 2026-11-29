@@ -1237,6 +1237,74 @@ mod tests {
     use super::lower::LOOP_LIMIT;
     use super::parse_loop_limit;
 
+    /// Diagnostic, not a real test: prints the input/output signature of a
+    /// raw container saved by `GAMBIARRA_SHADER_SAVE` (`GAMBIARRA_PRINT_SIG=<path to .cdxil>`),
+    /// to identify an unnamed shader by what it binds/writes instead of its name.
+    #[test]
+    #[ignore]
+    fn imprime_assinatura_de_um_container_salvo() {
+        let Some(path) = std::env::var_os("GAMBIARRA_PRINT_SIG") else {
+            panic!("set GAMBIARRA_PRINT_SIG=<path to a .cdxil saved by GAMBIARRA_SHADER_SAVE>");
+        };
+        let bytes = std::fs::read(&path).unwrap();
+        let c = super::Container::parse(&bytes).unwrap();
+        eprintln!("partes do container:");
+        for fourcc in [
+            super::FourCC::DXIL,
+            super::FourCC::ISG1,
+            super::FourCC::OSG1,
+            super::FourCC::RTS0,
+            super::FourCC::PSV0,
+            super::FourCC::STAT,
+        ] {
+            if let Some(part) = c.part(fourcc) {
+                eprintln!("  {:?}: {} bytes", fourcc, part.data.len());
+            }
+        }
+        for (rotulo, fourcc) in [("ENTRADA (ISG1)", super::FourCC::ISG1), ("SAIDA (OSG1)", super::FourCC::OSG1)] {
+            eprintln!("=== {rotulo} ===");
+            let Some(part) = c.part(fourcc) else {
+                eprintln!("  (ausente)");
+                continue;
+            };
+            match super::signature(part.data) {
+                Ok(elems) => {
+                    for e in &elems {
+                        eprintln!(
+                            "  nome={:?} index={} kind={} comp={} interp={} row={:?} col={} cols={} usage={:#x} half={}",
+                            e.name, e.index, e.kind, e.comp, e.interp, e.row, e.col, e.cols, e.usage, e.half
+                        );
+                    }
+                }
+                Err(e) => eprintln!("  erro ao ler assinatura: {e}"),
+            }
+        }
+        eprintln!("=== TRADUCAO COMPLETA (recursos ligados pela raiz) ===");
+        match super::translate(&bytes) {
+            Ok(host) => {
+                eprintln!("  estagio={:?}", host.stage);
+                eprintln!("  dxil traduzido: {} bytes", host.dxil.len());
+                if let Some(out) = std::env::var_os("GAMBIARRA_PRINT_SIG_OUT") {
+                    std::fs::write(&out, &host.dxil).unwrap();
+                    eprintln!("  escrito em {out:?}");
+                }
+                eprintln!("  user_data: {:?}", host.user_data);
+                eprintln!("  samplers imediatos: {}", host.samplers.len());
+                eprintln!("  root_cbvs (b<n>): {:?}", host.root_cbvs);
+                eprintln!("  root_srvs buffer cru (t<n>): {:?}", host.root_srvs);
+                eprintln!("  root_uavs buffer cru (u<n>): {:?}", host.root_uavs);
+                eprintln!(
+                    "  root_indexed_views (heap, UAV/SRV de textura por indice): {} entradas",
+                    host.root_indexed_views.len()
+                );
+                for v in &host.root_indexed_views {
+                    eprintln!("    {v:?}");
+                }
+            }
+            Err(e) => eprintln!("  FALHOU ao traduzir: {e}"),
+        }
+    }
+
     /// The LLVM text `dxc -dumpbin` prints for a DXIL container, when dxc
     /// is installed.
     #[cfg(windows)]
