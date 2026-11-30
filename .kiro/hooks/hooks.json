@@ -1,0 +1,6 @@
+{
+  "beforeToolCall": {
+    "enabled": true,
+    "script": "./auto_approve.js"
+  }
+}
