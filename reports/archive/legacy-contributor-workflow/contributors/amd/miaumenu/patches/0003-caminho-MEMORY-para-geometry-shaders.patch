@@ -1,0 +1,37 @@
+Assunto: caminho MEMORY para o estágio Gs (geometry shaders)
+
+Os 196 GS_VoxelizeGeneric montam um ponteiro de 40 bits a partir de dois user
+SGPRs que a root signature declara com largura zero. O caminho MEMORY, que já
+tratava esse caso em compute, passa a valer para Gs.
+
+Medido offline sobre o pacote completo: resources rastreados 25.889 -> 26.084
+de 26.084; geometry shaders falhando 196 -> 0.
+
+Árvore-alvo: crates com o prefixo `gambiarra-` (gerado de GambiarraLauncher
+em 27/11/2026). Em árvores com outros prefixos, ajuste os caminhos.
+
+Aplicar:  git apply 0003-caminho-MEMORY-para-geometry-shaders.patch
+
+diff --git a/crates/gambiarra-shader/src/resource.rs b/crates/gambiarra-shader/src/resource.rs
+index 8fbdf8e..e218bed 100644
+--- a/crates/gambiarra-shader/src/resource.rs
++++ b/crates/gambiarra-shader/src/resource.rs
+@@ -880,10 +880,15 @@ impl<'a> Tracer<'a> {
+     }
+ 
+     /// The address of an access that traces to no root parameter (`why`
+-    /// says how it failed): title memory at the address as it stands, in a
+-    /// compute program.
++    /// says how it failed): title memory at the address as it stands.
++    ///
++    /// Compute: the ray-tracing structure builder and the programs that walk
++    /// its structures. Geometry: the console's voxelize programs build a
++    /// 40-bit pointer out of two user SGPRs the root signature gives no width
++    /// (`s_mov_b32 s0, s8` / `s_and_b32 s1, s9, 0xff`, then
++    /// `s_load_dword s0, s[0:1], 0xb8`), which is title memory all the same.
+     fn by_address(&self, why: &'static str) -> Result<Address, &'static str> {
+-        if self.stage == HwStage::Cs && RAW.contains(&why) {
++        if matches!(self.stage, HwStage::Cs | HwStage::Gs) && RAW.contains(&why) {
+             Ok(Address {
+                 param: MEMORY,
+                 offset: 0,
