@@ -1,0 +1,959 @@
+{
+  "input_tokens": 0,
+  "output_tokens": 0,
+  "failed_sources": [],
+  "nodes": [
+    {
+      "id": "cache_shaders",
+      "label": "cache-shaders.ps1",
+      "file_type": "code",
+      "source_file": "scripts/cache-shaders.ps1",
+      "source_location": "L1",
+      "_origin": "ast"
+    },
+    {
+      "id": "check_dev_env",
+      "label": "check-dev-env.ps1",
+      "file_type": "code",
+      "source_file": "scripts/check-dev-env.ps1",
+      "source_location": "L1",
+      "_origin": "ast"
+    },
+    {
+      "id": "check_docs",
+      "label": "check-docs.py",
+      "file_type": "code",
+      "source_file": "scripts/check-docs.py",
+      "source_location": "L1",
+      "_origin": "ast"
+    },
+    {
+      "id": "check_docs_markdown_files",
+      "label": "markdown_files()",
+      "file_type": "code",
+      "source_file": "scripts/check-docs.py",
+      "source_location": "L27",
+      "_callable": true,
+      "_origin": "ast"
+    },
+    {
+      "id": "path",
+      "label": "Path",
+      "file_type": "code",
+      "source_file": "",
+      "source_location": "",
+      "_origin": "ast"
+    },
+    {
+      "id": "check_docs_main",
+      "label": "main()",
+      "file_type": "code",
+      "source_file": "scripts/check-docs.py",
+      "source_location": "L38",
+      "_callable": true,
+      "_origin": "ast"
+    },
+    {
+      "id": "play",
+      "label": "play.ps1",
+      "file_type": "code",
+      "source_file": "scripts/play.ps1",
+      "source_location": "L1",
+      "_origin": "ast"
+    },
+    {
+      "id": "run_loop",
+      "label": "run-loop.py",
+      "file_type": "code",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L1",
+      "_origin": "ast"
+    },
+    {
+      "id": "run_loop_basiclimit",
+      "label": "BasicLimit",
+      "file_type": "code",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L102",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast"
+    },
+    {
+      "id": "run_loop_iocounters",
+      "label": "IoCounters",
+      "file_type": "code",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L115",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast"
+    },
+    {
+      "id": "run_loop_extendedlimit",
+      "label": "ExtendedLimit",
+      "file_type": "code",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L121",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast"
+    },
+    {
+      "id": "run_loop_pid_list_type",
+      "label": "pid_list_type()",
+      "file_type": "code",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L131",
+      "_callable": true,
+      "_origin": "ast"
+    },
+    {
+      "id": "run_loop_job",
+      "label": "Job",
+      "file_type": "code",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L141",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast"
+    },
+    {
+      "id": "run_loop_job_init",
+      "label": ".__init__()",
+      "file_type": "code",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L149",
+      "_callable": true,
+      "_origin": "ast"
+    },
+    {
+      "id": "run_loop_job_assign",
+      "label": ".assign()",
+      "file_type": "code",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L183",
+      "_callable": true,
+      "_origin": "ast"
+    },
+    {
+      "id": "run_loop_job_resume",
+      "label": ".resume()",
+      "file_type": "code",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L196",
+      "_callable": true,
+      "_origin": "ast"
+    },
+    {
+      "id": "run_loop_job_disable",
+      "label": ".disable()",
+      "file_type": "code",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L203",
+      "_callable": true,
+      "_origin": "ast"
+    },
+    {
+      "id": "run_loop_job_pids",
+      "label": ".pids()",
+      "file_type": "code",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L209",
+      "_callable": true,
+      "_origin": "ast"
+    },
+    {
+      "id": "run_loop_job_terminate",
+      "label": ".terminate()",
+      "file_type": "code",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L228",
+      "_callable": true,
+      "_origin": "ast"
+    },
+    {
+      "id": "run_loop_job_close",
+      "label": ".close()",
+      "file_type": "code",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L232",
+      "_callable": true,
+      "_origin": "ast"
+    },
+    {
+      "id": "run_loop_job_alive",
+      "label": ".alive()",
+      "file_type": "code",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L237",
+      "_callable": true,
+      "_origin": "ast"
+    },
+    {
+      "id": "run_loop_job_wait_gone",
+      "label": ".wait_gone()",
+      "file_type": "code",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L248",
+      "_callable": true,
+      "_origin": "ast"
+    },
+    {
+      "id": "run_loop_launch",
+      "label": "launch()",
+      "file_type": "code",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L258",
+      "_callable": true,
+      "_origin": "ast"
+    },
+    {
+      "id": "run_loop_stop",
+      "label": "stop()",
+      "file_type": "code",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L267",
+      "_callable": true,
+      "_origin": "ast"
+    },
+    {
+      "id": "run_loop_signature",
+      "label": "signature()",
+      "file_type": "code",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L291",
+      "_callable": true,
+      "_origin": "ast"
+    },
+    {
+      "id": "run_loop_build",
+      "label": "build()",
+      "file_type": "code",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L299",
+      "_callable": true,
+      "_origin": "ast"
+    },
+    {
+      "id": "run_loop_sanitize",
+      "label": "sanitize()",
+      "file_type": "code",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L315",
+      "_callable": true,
+      "_origin": "ast"
+    },
+    {
+      "id": "run_loop_file_hash",
+      "label": "file_hash()",
+      "file_type": "code",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L324",
+      "_callable": true,
+      "_origin": "ast"
+    },
+    {
+      "id": "run_loop_git_head",
+      "label": "git_head()",
+      "file_type": "code",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L334",
+      "_callable": true,
+      "_origin": "ast"
+    },
+    {
+      "id": "run_loop_effective_config",
+      "label": "effective_config()",
+      "file_type": "code",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L342",
+      "_callable": true,
+      "_origin": "ast"
+    },
+    {
+      "id": "run_loop_main",
+      "label": "main()",
+      "file_type": "code",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L372",
+      "_callable": true,
+      "_origin": "ast"
+    },
+    {
+      "id": "readme",
+      "label": "README.md",
+      "file_type": "document",
+      "node_kind": "page",
+      "source_file": "scripts/README.md",
+      "source_location": "L1",
+      "_origin": "ast"
+    },
+    {
+      "id": "readme_scripts_de_desenvolvimento",
+      "label": "Scripts de desenvolvimento",
+      "file_type": "document",
+      "node_kind": "heading",
+      "source_file": "scripts/README.md",
+      "source_location": "L1",
+      "_origin": "ast"
+    },
+    {
+      "id": "readme_run_loop_py",
+      "label": "run-loop.py",
+      "file_type": "document",
+      "node_kind": "heading",
+      "source_file": "scripts/README.md",
+      "source_location": "L9",
+      "_origin": "ast"
+    }
+  ],
+  "links": [
+    {
+      "source": "check_docs",
+      "target": "re",
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "scripts/check-docs.py",
+      "source_location": "L6",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "check_docs",
+      "target": "sys",
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "scripts/check-docs.py",
+      "source_location": "L7",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "check_docs",
+      "target": "pathlib",
+      "relation": "imports_from",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "scripts/check-docs.py",
+      "source_location": "L8",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "check_docs",
+      "target": "urllib_parse",
+      "relation": "imports_from",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "scripts/check-docs.py",
+      "source_location": "L9",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "check_docs",
+      "target": "check_docs_markdown_files",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "scripts/check-docs.py",
+      "source_location": "L27",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "check_docs_markdown_files",
+      "target": "path",
+      "relation": "references",
+      "context": "generic_arg",
+      "confidence": "EXTRACTED",
+      "source_file": "scripts/check-docs.py",
+      "source_location": "L27",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "check_docs",
+      "target": "check_docs_main",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "scripts/check-docs.py",
+      "source_location": "L38",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "check_docs_main",
+      "target": "check_docs_markdown_files",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "scripts/check-docs.py",
+      "source_location": "L44",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "run_loop",
+      "target": "argparse",
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L17",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "run_loop",
+      "target": "ctypes",
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L18",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "run_loop",
+      "target": "hashlib",
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L19",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "run_loop",
+      "target": "json",
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L20",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "run_loop",
+      "target": "os",
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L21",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "run_loop",
+      "target": "re",
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L22",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "run_loop",
+      "target": "shutil",
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L23",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "run_loop",
+      "target": "subprocess",
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L24",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "run_loop",
+      "target": "sys",
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L25",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "run_loop",
+      "target": "time",
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L26",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "run_loop",
+      "target": "datetime",
+      "relation": "imports_from",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L27",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "run_loop",
+      "target": "pathlib",
+      "relation": "imports_from",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L28",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "run_loop",
+      "target": "ctypes_wintypes",
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L31",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "run_loop",
+      "target": "run_loop_basiclimit",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L102",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "run_loop",
+      "target": "run_loop_iocounters",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L115",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "run_loop",
+      "target": "run_loop_extendedlimit",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L121",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "run_loop",
+      "target": "run_loop_pid_list_type",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L131",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "run_loop",
+      "target": "run_loop_job",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L141",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "run_loop_job",
+      "target": "run_loop_job_init",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L149",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "run_loop_job",
+      "target": "run_loop_job_assign",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L183",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "run_loop_job",
+      "target": "run_loop_job_resume",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L196",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "run_loop_job",
+      "target": "run_loop_job_disable",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L203",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "run_loop_job",
+      "target": "run_loop_job_pids",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L209",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "run_loop_job",
+      "target": "run_loop_job_terminate",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L228",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "run_loop_job",
+      "target": "run_loop_job_close",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L232",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "run_loop_job",
+      "target": "run_loop_job_alive",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L237",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "run_loop_job",
+      "target": "run_loop_job_wait_gone",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L248",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "run_loop",
+      "target": "run_loop_launch",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L258",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "run_loop",
+      "target": "run_loop_stop",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L267",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "run_loop",
+      "target": "run_loop_signature",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L291",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "run_loop",
+      "target": "run_loop_build",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L299",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "run_loop",
+      "target": "run_loop_sanitize",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L315",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "run_loop",
+      "target": "run_loop_file_hash",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L324",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "run_loop",
+      "target": "run_loop_git_head",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L334",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "run_loop",
+      "target": "run_loop_effective_config",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L342",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "run_loop",
+      "target": "run_loop_main",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L372",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "run_loop_job_init",
+      "target": "run_loop_extendedlimit",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L171",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "run_loop_job_assign",
+      "target": "run_loop_job_disable",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L193",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "run_loop_job_pids",
+      "target": "run_loop_pid_list_type",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L214",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "run_loop_job_wait_gone",
+      "target": "run_loop_job_alive",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L252",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "run_loop_launch",
+      "target": "run_loop_job",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L261",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "run_loop_effective_config",
+      "target": "run_loop_sanitize",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L348",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "run_loop_effective_config",
+      "target": "run_loop_git_head",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L353",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "run_loop_effective_config",
+      "target": "run_loop_file_hash",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L354",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "run_loop_main",
+      "target": "run_loop_build",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L408",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "run_loop_main",
+      "target": "run_loop_launch",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L435",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "run_loop_main",
+      "target": "run_loop_signature",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L456",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "run_loop_main",
+      "target": "run_loop_stop",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L484",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "run_loop_main",
+      "target": "run_loop_effective_config",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L495",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "run_loop_main",
+      "target": "run_loop_sanitize",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L500",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "readme",
+      "target": "readme_scripts_de_desenvolvimento",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "scripts/README.md",
+      "source_location": "L1",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "readme_scripts_de_desenvolvimento",
+      "target": "readme_run_loop_py",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "scripts/README.md",
+      "source_location": "L9",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "run_loop_main",
+      "target": "path",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "scripts/run-loop.py",
+      "source_location": "L492",
+      "weight": 1.0,
+      "_origin": "ast"
+    }
+  ],
+  "directed": false
+}

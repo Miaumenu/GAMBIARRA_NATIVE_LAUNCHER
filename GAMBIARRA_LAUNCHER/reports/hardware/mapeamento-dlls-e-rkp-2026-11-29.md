@@ -55,8 +55,21 @@ O RKP é GPL-3.0-or-later, como o launcher; a portabilidade é compatível com a
 
 **Excluído:** binários GDKX no repositório/site, DLSS, Mesa/RKP-Unlocked, shaders e assets do jogo, caminho wave32/RTX, BCPack sem especificação pública, fatias 4–8b.
 
+## Alinhamento com o plano de exportação existente
+
+`reports/hardware/PLANO-exportar-RKP-para-gambiarra.md` já contém o cruzamento detalhado (12 ADRs, auditorias e documentos de Ghidra). Esta rodada não duplicou esse trabalho e não portou código: o snapshot do RKP tem a regressão da fatia3-24 (`0x887a0005`, readback `DIAG_PIXEL` suspeito) e nenhuma mudança pode ser atribuída a uma otimização sem hotspot medido.
+
+Prioridades confirmadas para quando o gate de mundo abrir, nesta ordem:
+
+1. **Tier 0:** tratar o estado da estrutura de ray tracing como invariante — o builder desligado (`GAMBIARRA_BVH_BUILDER=0`) deixa os consumidores lerem lixo/NaN; medir `=0` vs `=1` antes de qualquer outra mudança.
+2. **Tier 1:** conferir os 4 bugs de ABI D3D12.X já corrigidos no RKP (`CreateCommandListX`, `GetResourceAllocationInfo`, `CreatePagePoolX`, `Resource::GetDesc`) nas mesmas funções do launcher.
+3. **Tier 1:** medir se o pool de vértices/índices ainda é copiado onde o RKP usa zero-copy (`OpenExistingHeapFromAddress`, ADR 0011).
+4. **Tier 1:** avaliar a troca da reescrita de TLS por reserva do slot 0 — o RKP abandonou a varredura de 53.246 padrões de bytes que o launcher ainda usa.
+
+Nada disso entra na janela medida das seis corridas; cada item vira uma hipótese com teste que falha antes e passa depois.
+
 ## Próximos gates
 
-1. Harness com Job Object e zero órfãos, validado com processo descartável.
-2. Classificador `mesh_missing` corrigido; marcador de mundo cruzado com observação externa.
+1. Harness com Job Object e zero órfãos, validado com processo descartável — **concluído**, ver `validacao-harness-2026-11-29.md`.
+2. Classificadores `mesh_missing` e marcador de 500 draws corrigidos e validados — **concluído**; o cruzamento do marcador com observação externa segue pendente do gate do jogo.
 3. Só depois: seis corridas T-00 B-limpo/B-oficial na mesma cena e configuração efetiva.

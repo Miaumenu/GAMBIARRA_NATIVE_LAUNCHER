@@ -1,0 +1,38 @@
+{
+  "cache-shaders.ps1": {
+    "mtime": 1795770454.9594035,
+    "seen": 1795997840.0834649,
+    "ast_hash": "075696603c241ba75961c5fe2eee0dc5",
+    "semantic_hash": ""
+  },
+  "check-dev-env.ps1": {
+    "mtime": 1795770454.9594035,
+    "seen": 1795997840.0834694,
+    "ast_hash": "4b5cb89ee4fd7a513ded601d79af7037",
+    "semantic_hash": ""
+  },
+  "check-docs.py": {
+    "mtime": 1795770454.9594035,
+    "seen": 1795997840.0834715,
+    "ast_hash": "b46449011d67032aac59f08619e8ffe0",
+    "semantic_hash": ""
+  },
+  "play.ps1": {
+    "mtime": 1795770454.960403,
+    "seen": 1795997840.083473,
+    "ast_hash": "e0f8373e346025a3b6b688901e047b56",
+    "semantic_hash": ""
+  },
+  "run-loop.py": {
+    "mtime": 1795997717.4599962,
+    "seen": 1795997840.0834742,
+    "ast_hash": "b28bc31b7528e683dd37264a8b7a180f",
+    "semantic_hash": ""
+  },
+  "README.md": {
+    "mtime": 1795997768.022359,
+    "seen": 1795997840.083475,
+    "ast_hash": "007c37b3b58b44a907fd4370b3883214",
+    "semantic_hash": ""
+  }
+}
